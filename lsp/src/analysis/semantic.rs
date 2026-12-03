@@ -684,7 +684,7 @@ mod tests {
 
     #[test]
     fn escaped_open_bracket_in_inline_key_is_one_property_token() {
-        // spec/versions/0.8/tests/valid/key_escaping/
+        // spec/versions/0.9/tests/valid/key_escaping/
         // escaped_open_bracket_in_inline_pair_key_after_comma.ktav — the
         // key is `\[a`, decoding to `[a`; before the fix the `\` alone
         // became a PROPERTY token, `[` opened a bogus nested array, and

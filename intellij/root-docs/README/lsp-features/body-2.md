@@ -12,7 +12,8 @@ The server binary is discovered in this order:
 2. The binary bundled inside the plugin distribution at
    `lib/bin/<platform>-<arch>/ktav-lsp`, one per supported platform.
 3. `ktav-lsp` resolved via your shell `PATH` — install it with
-   `cargo install ktav-lsp --version 0.8.1 --locked` (matches the VS Code extension's
+   `cargo install --path lsp --locked` from this repository (ktav-lsp 0.9.0 is a
+   source-bound, unpublished release candidate; matches the VS Code extension's
    discovery order).
 
 >>>>> lang=ru
@@ -31,7 +32,8 @@ Undo), закрытие/повторное открытие, закрытие п
    `lib/bin/<platform>-<arch>/ktav-lsp` — по одному на каждую
    поддерживаемую платформу.
 3. `ktav-lsp`, найденный через `PATH` вашей оболочки — установите
-   его командой `cargo install ktav-lsp --version 0.8.1 --locked` (совпадает с порядком
+   собрав из этого репозитория: `cargo install --path lsp --locked`
+   (ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate; совпадает с порядком
    поиска в расширении VS Code).
 
 >>>>> lang=zh
@@ -46,5 +48,6 @@ Undo), закрытие/повторное открытие, закрытие п
 2. 打包在插件分发包中的二进制
    `lib/bin/<platform>-<arch>/ktav-lsp`,每个受支持平台各一份。
 3. 通过 shell `PATH` 解析的 `ktav-lsp` —— 用
-   `cargo install ktav-lsp --version 0.8.1 --locked` 安装(与 VS Code 扩展的查找顺序一致)。
+   从本仓库构建：`cargo install --path lsp --locked`
+   （ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate；与 VS Code 扩展的查找顺序一致）。
 

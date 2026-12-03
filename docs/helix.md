@@ -18,10 +18,11 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Install the language server (Rust 1.88+ for the locked 0.8.1 build):
+Install the language server (Rust 1.88+; ktav-lsp 0.9.0 is a source-bound,
+unpublished release candidate, so build from this repository):
 
 ```sh
-cargo install ktav-lsp --version 0.8.1 --locked
+cargo install --path lsp --locked
 ```
 
 Verify with `:lsp-restart` after opening a `.ktav` file. Diagnostics

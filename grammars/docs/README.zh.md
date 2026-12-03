@@ -32,7 +32,7 @@ VS Code 语言配置。
 
 1. 在 VS Code 窗口中打开命令面板,运行
    `Developer: Inspect Editor Tokens and Scopes`。
-2. 打开 `spec/versions/0.8/tests/valid/**/*.ktav` 中的任意示例。
+2. 打开 `spec/versions/0.9/tests/valid/**/*.ktav` 中的任意示例。
 3. 点击某个 token;面板会显示解析出的 scope 链。下文"Token 类别"一节
    列出的每个 scope 都应出现在对应的 token 上。
 

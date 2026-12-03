@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       source_ref:
-        description: Immutable 0.8.1 source commit to build
+        description: Immutable source commit to build (the PR head for release-candidate checks)
         required: true
         type: string
 

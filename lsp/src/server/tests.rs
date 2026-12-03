@@ -213,7 +213,7 @@ fn end_of_document_astral_last_line_utf16() {
 
 // ---- § 3.1: leading BOM is metadata, not content ----
 
-/// spec/versions/0.8/tests/valid/scalars/leading_bom.ktav: a raw UTF-8
+/// spec/versions/0.9/tests/valid/scalars/leading_bom.ktav: a raw UTF-8
 /// BOM (`EF BB BF`) followed by `host: value`. Before the § 3.1 fix in
 /// `crate::lines`, hover resolved the key as `"\u{feff}host"` (the BOM
 /// glued onto the key by a naive line slice) — not found in the parsed

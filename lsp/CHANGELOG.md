@@ -14,6 +14,15 @@ from 319 to 340 fixtures. Explicit roots left open at EOF now produce
 an LSP error; regression tests pin opener-to-EOF ranges for LF, CRLF and
 lone CR. Uppercase base prefixes remain Strings. No 0.9 API is included.
 
+## [0.9.0] — Unreleased (release candidate)
+
+Source-bound, unpublished release candidate. Version 0.9.0; the `ktav`
+core moves from the crates.io pin `=0.8.1` to the git revision
+`c1d569f60b7f64fe94b5f022082a52c0bcac194e` of `ktav-lang/rust`, and the
+spec conformance corpus moves to `spec/versions/0.9/tests` (228 valid,
+162 invalid, 5 unrepresentable, 4 parseable-unrepresentable,
+13 strict-lossy fixtures). Nothing is published to crates.io.
+
 ## [0.8.0] — 2026-09-30
 
 All three components (`ktav-lsp`, the VS Code extension, the IntelliJ

@@ -19,6 +19,11 @@ guard now requires all 228 valid spec fixtures; regression vectors cover
 uppercase octal/binary and signed base prefixes as Strings. The LSP
 supplies the explicit-root EOF diagnostic fix. Update EN/RU/ZH docs.
 
+## [0.9.0] — Unreleased (release candidate)
+
+Align with `ktav-lsp` 0.9.0 (source-bound, unpublished). Corpus coverage
+targets the spec 0.9 tests tree. No marketplace or registry publication.
+
 ## [0.8.0] — 2026-09-30
 
 All three components (`ktav-lsp`, the VS Code extension, the IntelliJ

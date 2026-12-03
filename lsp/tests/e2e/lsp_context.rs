@@ -338,7 +338,7 @@ fn multiline_content_guard_uses_array_scope() {
 fn pinned_parseable_corpus_formatting_preserves_values_and_is_idempotent() {
     use std::{fs, path::Path};
 
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/versions/0.8/tests");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/versions/0.9/tests");
     let manifest: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(root.join("manifest.json")).expect("initialise pinned spec"),
     )

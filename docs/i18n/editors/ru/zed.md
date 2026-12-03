@@ -31,10 +31,11 @@ language server `ktav-lsp`. Этот репозиторий такое расш�
 }
 ```
 
-Установите сервер (для locked-сборки 0.8.1 нужен Rust 1.88+):
+Установите сервер (нужен Rust 1.88+; ktav-lsp 0.9.0 — source-bound,
+неопубликованный release candidate, собирайте из этого репозитория):
 
 ```sh
-cargo install ktav-lsp --version 0.8.1 --locked
+cargo install --path lsp --locked
 ```
 
 Используйте имена языка и адаптера, зарегистрированные расширением.

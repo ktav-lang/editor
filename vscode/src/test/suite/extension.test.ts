@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 
 const FIXTURE_PATH = path.resolve(
   __dirname,
-  "../../../../spec/versions/0.8/tests/invalid/bad_escape/escape_t_not_recognised.ktav",
+  "../../../../spec/versions/0.9/tests/invalid/bad_escape/escape_t_not_recognised.ktav",
 );
 
 function waitForDiagnostics(
@@ -37,7 +37,7 @@ suite("Ktav extension", () => {
     assert.ok(langs.includes("ktav"), "expected `ktav` in registered languages");
   });
 
-  test("opens the 0.8 invalid fixture, activates, and reports its parse error", async function () {
+  test("opens the 0.9 invalid fixture, activates, and reports its parse error", async function () {
     this.timeout(30_000);
     const serverPath = process.env.KTAV_LSP_PATH;
     assert.ok(serverPath, "KTAV_LSP_PATH must point to the ktav-lsp binary");

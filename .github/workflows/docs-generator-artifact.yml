@@ -1,0 +1,60 @@
+name: Generated docs artifact
+
+# PR-only, read-only: regenerate the polydoc outputs for the current
+# root-docs source units and deliver them as an artifact. This workflow
+# never commits or publishes; the independent `docs` drift check in
+# ci.yml remains the gate that decides whether the committed artifacts
+# match their sources. Consumers apply this artifact's files verbatim
+# instead of hand-editing generated Markdown.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Regenerate markdown from root-docs units
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: polydoc/package-lock.json
+      - name: Install Node dependencies
+        working-directory: polydoc
+        run: npm ci
+      - name: Regenerate all generated Markdown from source units
+        working-directory: polydoc
+        run: node scripts/build-docs.mjs
+      - name: Stage regenerated files changed against the PR head
+        shell: python
+        run: |
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+          # `git diff --name-only` is read-only against the checked-out PR head.
+          changed = sorted(subprocess.check_output(
+              ['git', 'diff', '--name-only', '--', '*.md'], text=True).split())
+          stage = Path(os.environ['RUNNER_TEMP']) / 'generated-docs'
+          stage.mkdir(parents=True, exist_ok=False)
+          for rel in changed:
+              source = Path(rel)
+              if source.is_file() and not source.is_symlink():
+                  destination = stage / rel
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(source, destination)
+          manifest = stage / '_manifest.txt'
+          manifest.write_text('\n'.join(changed) + '\n', encoding='utf-8')
+          print('\n'.join(changed) or '(no generated docs changed)')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-docs
+          path: ${{ runner.temp }}/generated-docs/
+          if-no-files-found: error

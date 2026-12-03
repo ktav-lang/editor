@@ -14,6 +14,14 @@
 固定从起始符到 EOF 的范围，覆盖 LF、CRLF 和单独 CR。
 大写进制前缀仍为字符串。不包含 0.9 API。
 
+## [0.9.0] — 未发布（release candidate）
+
+Source-bound、未发布的 release candidate。版本 0.9.0；核心 `ktav` 从 crates.io
+固定 `=0.8.1` 切换到 ktav-lang/rust 的 git 修订
+`c1d569f60b7f64fe94b5f022082a52c0bcac194e`，一致性语料切换到
+`spec/versions/0.9/tests`（228 valid、162 invalid、5 unrepresentable、
+4 parseable-unrepresentable、13 strict-lossy）。不向 crates.io 发布任何内容。
+
 ## [0.8.0] — 2026-09-30
 
 全部三个组件(`ktav-lsp`、VS Code 扩展、IntelliJ 插件)随 `ktav` crate 与

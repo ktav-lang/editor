@@ -28,10 +28,10 @@
 }
 ```
 
-安装服务器(锁定的 0.8.1 构建需要 Rust 1.88+):
+安装服务器（需要 Rust 1.88+；ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate，请从本仓库构建）：
 
 ```sh
-cargo install ktav-lsp --version 0.8.1 --locked
+cargo install --path lsp --locked
 ```
 
 请使用扩展注册的语言和适配器名称。语法高亮还需要 Ktav

@@ -407,7 +407,7 @@ fn scalar_suffixes_raw_openers_and_pair_shaped_array_items_do_not_open_scopes() 
 #[test]
 fn spec_reopened_explicit_object_keeps_first_selection_and_extends_envelope() {
     let text =
-        include_str!("../../spec/versions/0.8/tests/valid/dotted_keys/extend_explicit_object.ktav");
+        include_str!("../../spec/versions/0.9/tests/valid/dotted_keys/extend_explicit_object.ktav");
     let symbols = build_symbols(&parse(text), text);
     assert_spans(find(&symbols, "a"), (0, 0, 3, 6), (0, 0, 0, 1));
     assert_spans(find_path(&symbols, &["a", "x"]), (1, 4, 1, 8), (1, 4, 1, 5));
@@ -446,7 +446,7 @@ fn pinned_parseable_symbol_corpus_has_source_boundaries_and_containing_parents()
             }
         }
     }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/versions/0.8/tests");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/versions/0.9/tests");
     for (category, expected) in [
         ("valid", 456),
         ("parseable-unrepresentable", 4),
@@ -481,7 +481,7 @@ fn pinned_parseable_symbol_corpus_has_source_boundaries_and_containing_parents()
 
 #[test]
 fn empty_inline_values_include_separator_but_select_only_key() {
-    let text = include_str!("../../spec/versions/0.8/tests/valid/inline/object/empty_value.ktav");
+    let text = include_str!("../../spec/versions/0.9/tests/valid/inline/object/empty_value.ktav");
     let symbols = build_symbols(&parse(text), text);
     assert_spans(find_path(&symbols, &["a", "x"]), (0, 4, 0, 6), (0, 4, 0, 5));
     assert_spans(
@@ -500,7 +500,7 @@ fn empty_inline_values_include_separator_but_select_only_key() {
 #[test]
 fn raw_structural_items_keep_precise_scalar_navigation_inside_array_envelope() {
     let text =
-        include_str!("../../spec/versions/0.8/tests/valid/raw_marker/structural_item_tokens.ktav");
+        include_str!("../../spec/versions/0.9/tests/valid/raw_marker/structural_item_tokens.ktav");
     let symbols = build_symbols(&parse(text), text);
     let items = find(&symbols, "items");
     assert_spans(items, (0, 0, 7, 1), (0, 0, 0, 5));

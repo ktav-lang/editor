@@ -1,6 +1,6 @@
 // Cross-cutting coverage test: runs the shared TextMate grammar
-// (../../../../grammars/ktav.tmLanguage.json) over the FULL Ktav 0.8.1
-// conformance corpus (spec/versions/0.8/tests), not just the hand-picked
+// (../../../../grammars/ktav.tmLanguage.json) over the FULL Ktav 0.9.0
+// conformance corpus (spec/versions/0.9/tests), not just the hand-picked
 // vectors in grammar-tokens.test.ts. Two properties are checked for every
 // `valid/**/<name>.ktav` fixture:
 //
@@ -40,7 +40,7 @@ const CORPUS_ROOT = path.join(
   "..",
   "spec",
   "versions",
-  "0.8",
+  "0.9",
   "tests",
 );
 const MANIFEST_PATH = path.join(CORPUS_ROOT, "manifest.json");
@@ -182,7 +182,7 @@ const DOMAIN_OVERFLOW_ALLOWLIST = new Set(
   ].map((parts) => path.join(VALID_ROOT, ...parts)),
 );
 
-suite("corpus coverage: grammar over spec/versions/0.8/tests/valid", () => {
+suite("corpus coverage: grammar over spec/versions/0.9/tests/valid", () => {
   let grammar: IGrammar;
   const fixtures = fs.existsSync(VALID_ROOT) ? listValidFixtures() : [];
   const manifest = fs.existsSync(MANIFEST_PATH)

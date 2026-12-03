@@ -8,7 +8,7 @@ import com.intellij.psi.tree.IElementType
 import lang.ktav.highlighting.KtavTokenTypes as Tokens
 
 /**
- * State-machine lexer for Ktav syntax highlighting (spec 0.8.0).
+ * State-machine lexer for Ktav syntax highlighting (spec 0.9.0).
  *
  * Ktav is line-oriented (`key: text`, `key:: raw`, `key.sub: {`, `## comment`).
  * Baseline (spec 0.5.0):

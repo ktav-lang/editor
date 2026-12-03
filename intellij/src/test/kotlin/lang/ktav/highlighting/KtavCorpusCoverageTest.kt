@@ -9,8 +9,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Cross-cutting coverage: runs [KtavLexer] over the FULL Ktav 0.8.0
- * conformance corpus (`spec/versions/0.8/tests/valid`), not just the
+ * Cross-cutting coverage: runs [KtavLexer] over the FULL Ktav 0.9.0
+ * conformance corpus (`spec/versions/0.9/tests/valid`), not just the
  * hand-picked vectors in [KtavLexerTest]. For every `<name>.ktav` fixture:
  *   - the lexer must not throw;
  *   - tokens must tile the whole text with no gap/overlap (and no
@@ -20,13 +20,13 @@ import java.io.File
  *     oracle (`<name>.json`).
  *
  * Guard, not skip: a missing corpus fails loudly. Isolated worktrees may
- * explicitly point to another 0.8 tests directory with ktav.spec.testsDir.
+ * explicitly point to another 0.9 tests directory with ktav.spec.testsDir.
  */
 class KtavCorpusCoverageTest {
 
     private val corpusRoot: File by lazy {
         val override = System.getProperty("ktav.spec.testsDir")
-        (override?.let(::File) ?: File(System.getProperty("user.dir"), "../spec/versions/0.8/tests")).canonicalFile
+        (override?.let(::File) ?: File(System.getProperty("user.dir"), "../spec/versions/0.9/tests")).canonicalFile
     }
 
     private val validRoot: File by lazy { File(corpusRoot, "valid") }
@@ -115,14 +115,14 @@ class KtavCorpusCoverageTest {
     fun spec_corpus_is_available() {
         assertTrue(
             "spec corpus missing at $corpusRoot; initialise the submodule or " +
-                "set -Dktav.spec.testsDir to an existing 0.8 tests directory.",
+                "set -Dktav.spec.testsDir to an existing 0.9 tests directory.",
             validRoot.isDirectory && File(corpusRoot, "invalid").isDirectory,
         )
     }
 
     @Test
     fun corpus_manifest_is_for_spec_08_and_declares_the_closed_category_set() {
-        assertTrue("expected spec version 0.8 tests directory at $corpusRoot", corpusRoot.name == "tests" && corpusRoot.parentFile.name == "0.8")
+        assertTrue("expected spec version 0.9 tests directory at $corpusRoot", corpusRoot.name == "tests" && corpusRoot.parentFile.name == "0.9")
         assertTrue("corpus manifest missing at $manifestFile", manifestFile.isFile)
 
         val manifest = JsonParser.parseString(manifestFile.readText(Charsets.UTF_8)).asJsonObject
