@@ -5,7 +5,7 @@
 
 1. From a VS Code window, open the Command Palette and run
    `Developer: Inspect Editor Tokens and Scopes`.
-2. Open any sample from `spec/versions/0.8/tests/valid/**/*.ktav`.
+2. Open any sample from `spec/versions/0.9/tests/valid/**/*.ktav`.
 3. Click into a token; the panel shows the resolved scope chain. Each
    scope listed in the "Token classes" section below should appear on
    the corresponding token.
@@ -34,7 +34,7 @@ the shared TextMate JSON cannot be installed as a tree-sitter grammar.
 
 1. В окне VS Code откройте Command Palette и выполните
    `Developer: Inspect Editor Tokens and Scopes`.
-2. Откройте любой пример из `spec/versions/0.8/tests/valid/**/*.ktav`.
+2. Откройте любой пример из `spec/versions/0.9/tests/valid/**/*.ktav`.
 3. Щёлкните по токену; панель покажет разрешённую цепочку scope. Каждый
    scope из раздела «Классы токенов» ниже должен появляться на
    соответствующем токене.
@@ -63,7 +63,7 @@ Tree-sitter нужны отдельные грамматика Ktav и запр�
 
 1. 在 VS Code 窗口中打开命令面板,运行
    `Developer: Inspect Editor Tokens and Scopes`。
-2. 打开 `spec/versions/0.8/tests/valid/**/*.ktav` 中的任意示例。
+2. 打开 `spec/versions/0.9/tests/valid/**/*.ktav` 中的任意示例。
 3. 点击某个 token;面板会显示解析出的 scope 链。下文"Token 类别"一节
    列出的每个 scope 都应出现在对应的 token 上。
 

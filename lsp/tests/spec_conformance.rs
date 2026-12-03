@@ -1,8 +1,8 @@
 //! Conformance test: walk the language-agnostic Ktav test suite under
-//! `<repo>/spec/versions/0.8/tests/` (a git submodule of `ktav-lang/spec`)
+//! `<repo>/spec/versions/0.9/tests/` (a git submodule of `ktav-lang/spec`)
 //! and exercise the `ktav` reference crate (`ktav::parse` /
 //! `ktav::parse_strict`) plus the LSP's `parse_for_diagnostics` wrapper
-//! against every fixture. Pinned to spec 0.8.1 / `ktav = "0.8"`.
+//! against every fixture. Pinned to spec 0.9.0 / the `ktav` git revision c1d569f60b7f64fe94b5f022082a52c0bcac194e.
 //!
 //! Per-category contract:
 //!
@@ -57,7 +57,7 @@ const SUPPORTED_MANIFEST_SCHEMA: u64 = 1;
 /// grew without anyone noticing).
 const EXPECTED_CATEGORIES: [(&str, u64); 5] = [
     ("valid", 228),
-    ("invalid", 90),
+    ("invalid", 162),
     ("unrepresentable", 5),
     ("parseable-unrepresentable", 4),
     ("strict-lossy", 13),
@@ -70,15 +70,15 @@ const EXPECTED_CATEGORIES: [(&str, u64); 5] = [
 /// assumed — see `read_valid_fixture_texts`.
 const EXPECTED_NON_UTF8_VALID_FIXTURES: usize = 0;
 
-/// Locate the pinned spec 0.8.1 conformance corpus and validate its
+/// Locate the pinned spec 0.9.0 conformance corpus and validate its
 /// manifest. Panics with a clear message if the `spec` submodule was
 /// not checked out, instead of the old behaviour of every test quietly
 /// `return`ing early (green locally on a shallow clone, and — had CI
 /// ever lost `submodules: recursive` — silently green there too).
 fn spec_tests_dir() -> PathBuf {
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    // Spec 0.8.1 conformance corpus, matching the `ktav = "0.8"` floor.
-    let root = Path::new(manifest_dir).join("../spec/versions/0.8/tests");
+    // Spec 0.9.0 conformance corpus, matching the source-bound `ktav` core.
+    let root = Path::new(manifest_dir).join("../spec/versions/0.9/tests");
     assert!(
         root.join("valid").is_dir() && root.join("invalid").is_dir(),
         "spec submodule not initialised at {} — run \
@@ -362,14 +362,14 @@ fn read_valid_fixture_texts(files: &[PathBuf]) -> Vec<(PathBuf, String)> {
 }
 
 /// Read the sibling `<name>.json` for an invalid fixture and pull out
-/// the expected category. The 0.8 format is `{"expected_error":"<category>", ...}`
-/// (see `spec/versions/0.8/tests/README.md`). We do a tiny manual scan
+/// the expected category. The 0.9 format is `{"expected_error":"<category>", ...}`
+/// (see `spec/versions/0.9/tests/README.md`). We do a tiny manual scan
 /// rather than pulling in full JSON parsing for this one call site —
 /// the format is one-line and stable.
 fn expected_error_category(ktav_path: &Path) -> Option<String> {
     let json_path = ktav_path.with_extension("json");
     let text = fs::read_to_string(&json_path).ok()?;
-    // 0.8 oracles use `expected_error`; older corpora used `error`.
+    // 0.9 oracles use `expected_error`; older corpora used `error`.
     let after_key = text
         .split("\"expected_error\"")
         .nth(1)

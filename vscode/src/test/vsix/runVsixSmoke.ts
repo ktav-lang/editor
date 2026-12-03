@@ -16,7 +16,7 @@ async function main(): Promise<void> {
   const root = path.resolve(__dirname, "..", "..", "..");
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const fixture = path.resolve(
-    root, "..", "spec", "versions", "0.8", "tests", "invalid",
+    root, "..", "spec", "versions", "0.9", "tests", "invalid",
     "bad_escape", "escape_t_not_recognised.ktav",
   );
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ktav-vsix-smoke-"));

@@ -13,7 +13,8 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Then `cargo install ktav-lsp --version 0.8.1 --locked`.
+Then build and install from this repository (ktav-lsp 0.9.0 is a
+source-bound, unpublished release candidate): `cargo install --path lsp --locked`.
 
 >>>>> lang=ru
 ### Helix
@@ -30,7 +31,8 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Затем `cargo install ktav-lsp --version 0.8.1 --locked`.
+Затем соберите и установите из этого репозитория (ktav-lsp 0.9.0 —
+source-bound, неопубликованный release candidate): `cargo install --path lsp --locked`.
 
 >>>>> lang=zh
 ### Helix
@@ -47,5 +49,5 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-然后执行 `cargo install ktav-lsp --version 0.8.1 --locked`。
+然后从本仓库构建并安装（ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate）：`cargo install --path lsp --locked`。
 

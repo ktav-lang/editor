@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from check_embedded_notices import MARKER
-from lsp_distribution import CORE_CHECKSUM, TARGETS, cpu, file_info, name, stage, verify
+from lsp_distribution import CORE_SOURCE, CORE_VERSION, TARGETS, cpu, file_info, name, stage, verify
 
 
 def digest(data):
@@ -27,9 +27,9 @@ class LspDistribution(unittest.TestCase):
         evidence.mkdir()
         sources = root / 'source'
         sources.mkdir()
-        lock = ('version = 4\n[[package]]\nname = "ktav"\nversion = "0.8.1"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "' + CORE_CHECKSUM + '"\n').encode()
+        lock = ('version = 4\n[[package]]\nname = "ktav"\nversion = "' + CORE_VERSION + '"\nsource = "' + CORE_SOURCE + '"\n').encode()
         stdlib = b'<html>Original Rust standard-library copyright.</html>\n'
-        bundle = {'schema_version': 1, 'cargo_lock_sha256': digest(lock), 'packages': [{'name': 'ktav-lsp', 'version': '0.8.1', 'source': None}], 'licenses': [document(b'Original package permission and copyright.\n')], 'notices': [document(b'Additional original NOTICE.\n')], 'rust_standard_library': document(stdlib)}
+        bundle = {'schema_version': 1, 'cargo_lock_sha256': digest(lock), 'packages': [{'name': 'ktav-lsp', 'version': CORE_VERSION, 'source': None}], 'licenses': [document(b'Original package permission and copyright.\n')], 'notices': [document(b'Additional original NOTICE.\n')], 'rust_standard_library': document(stdlib)}
         source_ref = 'a' * 40
         if 'linux' in target:
             arm = target.startswith('aarch64-')

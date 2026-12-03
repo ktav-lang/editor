@@ -10,7 +10,9 @@ jobs:
   payloads:
     uses: ./.github/workflows/lsp-licensed-payloads.yml
     with:
-      source_ref: 2618bf1232f95da464a5cd407cc247ebb76acddd
+      # Source-bound release candidate: build and bind evidence to the exact
+      # PR head commit, never a historical release SHA.
+      source_ref: ${{ github.event.pull_request.head.sha }}
   vsix:
     name: Verify actual VSIX legal and source delivery
     needs: payloads

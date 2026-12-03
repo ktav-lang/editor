@@ -20,7 +20,8 @@ TARGETS = {
 }
 MAX_SOURCE = 128 * 1024 * 1024
 MAX_PAYLOAD = 256 * 1024 * 1024
-CORE_CHECKSUM = '7140dfe2fa6c320e74768cd6a637828c2d26f81746254f4fcd805f3993bd3fd5'
+CORE_VERSION = '0.9.0'
+CORE_SOURCE = 'git+https://github.com/ktav-lang/rust?rev=c1d569f60b7f64fe94b5f022082a52c0bcac194e#c1d569f60b7f64fe94b5f022082a52c0bcac194e'
 
 
 def name(value):
@@ -82,7 +83,7 @@ def cargo_plain(bundle):
 def core_identity(bundle, lock):
     core = [item for item in tomllib.loads(lock.decode('utf-8'))['package'] if item['name'] == 'ktav']
     own = [item for item in bundle['packages'] if item['name'] == 'ktav-lsp']
-    if len(core) != 1 or core[0].get('version') != '0.8.1' or core[0].get('checksum') != CORE_CHECKSUM or len(own) != 1 or own[0].get('version') != '0.8.1' or hashlib.sha256(lock).hexdigest() != bundle['cargo_lock_sha256']:
+    if len(core) != 1 or core[0].get('version') != CORE_VERSION or core[0].get('source') != CORE_SOURCE or core[0].get('checksum') is not None or len(own) != 1 or own[0].get('version') != CORE_VERSION or hashlib.sha256(lock).hexdigest() != bundle['cargo_lock_sha256']:
         raise ValueError('distribution source/core/lock identity changed')
 
 

@@ -1,6 +1,6 @@
 //! Cross-cutting conformance checks for the editor-facing LSP features —
 //! document symbols, hover, semantic tokens, the formatter — over every
-//! `valid/**/*.ktav` fixture in the pinned spec 0.8 corpus (`*.canonical.ktav`
+//! `valid/**/*.ktav` fixture in the pinned spec 0.9 corpus (`*.canonical.ktav`
 //! siblings are excluded: same `Value` tree as the `.ktav` they re-render, so
 //! they would only double-count). `spec_conformance.rs` already proves the
 //! corpus parses and diagnoses correctly; this file is the "did the editor
@@ -47,7 +47,7 @@ use tower_lsp::{LanguageServer, LspService};
 
 fn valid_dir() -> PathBuf {
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    Path::new(manifest_dir).join("../spec/versions/0.8/tests/valid")
+    Path::new(manifest_dir).join("../spec/versions/0.9/tests/valid")
 }
 
 /// Every `valid/**/*.ktav` fixture, excluding `*.canonical.ktav` re-renders

@@ -1,7 +1,7 @@
 // Tokenizer tests for the shared TextMate grammar (../../../../grammars/ktav.tmLanguage.json).
 // Loads the real grammar through vscode-textmate + vscode-oniguruma (the same
 // engine VS Code and the IntelliJ TextMate bundle use) and asserts scopes for
-// the Ktav 0.8.0 number/keyword/escape/quoted-key conformance vectors, across
+// the Ktav 0.9.0 number/keyword/escape/quoted-key conformance vectors, across
 // three contexts: a whole-line pair value, an array item, and an inline value.
 
 import * as assert from "assert";

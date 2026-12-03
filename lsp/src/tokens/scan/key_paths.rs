@@ -1,6 +1,6 @@
 //! Key-path scanners: locate the unescaped `:` key/value separator,
 //! split dotted key paths into segments, and detect whether a cursor
-//! sits after the separator. Quote-aware per spec 0.8 § 5.3.3.
+//! sits after the separator. Quote-aware per spec 0.9 § 5.3.3.
 
 use crate::tokens::is_ktav_ws;
 
