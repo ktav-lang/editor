@@ -8,7 +8,8 @@ package.
 ## Install
 
 1. Package Control → Install Package → **LSP**
-2. `cargo install ktav-lsp --version 0.8.1 --locked`
+2. Build from this repository: `cargo install --path lsp --locked`
+   (ktav-lsp 0.9.0 is a source-bound, unpublished release candidate)
 
 ## Configure
 

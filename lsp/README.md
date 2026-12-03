@@ -31,11 +31,13 @@ cargo install ktav-lsp
 This drops a `ktav-lsp` binary into `~/.cargo/bin/`. No configuration file
 required.
 
-An ordinary install may resolve newer transitive dependencies. Once 0.8.1 is
-published, reproduce that release's dependency graph with:
+ktav-lsp 0.9.0 is a source-bound, unpublished release candidate: the `ktav`
+core is pinned to the git revision
+`c1d569f60b7f64fe94b5f022082a52c0bcac194e` of `ktav-lang/rust`. Reproduce
+the locked dependency graph by building from this repository:
 
 ```bash
-cargo install ktav-lsp --version 0.8.1 --locked
+cargo install --path . --locked
 ```
 
 ## Editor setup

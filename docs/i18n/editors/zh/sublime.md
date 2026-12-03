@@ -7,7 +7,8 @@ Sublime Text 4 搭配 [`LSP`](https://packagecontrol.io/packages/LSP) 包。
 ## 安装
 
 1. Package Control → Install Package → **LSP**
-2. `cargo install ktav-lsp --version 0.8.1 --locked`
+2. 从本仓库构建：`cargo install --path lsp --locked`
+   （ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate）
 
 ## 配置
 

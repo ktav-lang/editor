@@ -113,7 +113,8 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Затем `cargo install ktav-lsp --version 0.8.1 --locked`.
+Затем соберите и установите из этого репозитория (ktav-lsp 0.9.0 —
+source-bound, неопубликованный release candidate): `cargo install --path lsp --locked`.
 
 ### Neovim
 
@@ -132,7 +133,8 @@ require("lspconfig.configs").ktav = {
 require("lspconfig").ktav.setup({})
 ```
 
-Затем `cargo install ktav-lsp --version 0.8.1 --locked`.
+Затем соберите и установите из этого репозитория (ktav-lsp 0.9.0 —
+source-bound, неопубликованный release candidate): `cargo install --path lsp --locked`.
 
 ### Другие редакторы
 

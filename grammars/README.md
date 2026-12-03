@@ -36,7 +36,7 @@ step. Update the IntelliJ lexer separately when the same behavior is needed.
 
 1. From a VS Code window, open the Command Palette and run
    `Developer: Inspect Editor Tokens and Scopes`.
-2. Open any sample from `spec/versions/0.8/tests/valid/**/*.ktav`.
+2. Open any sample from `spec/versions/0.9/tests/valid/**/*.ktav`.
 3. Click into a token; the panel shows the resolved scope chain. Each
    scope listed in the "Token classes" section below should appear on
    the corresponding token.

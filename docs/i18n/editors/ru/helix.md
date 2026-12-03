@@ -18,10 +18,11 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Установите language server (для locked-сборки 0.8.1 нужен Rust 1.88+):
+Установите language server (нужен Rust 1.88+; ktav-lsp 0.9.0 — source-bound,
+неопубликованный release candidate, собирайте из этого репозитория):
 
 ```sh
-cargo install ktav-lsp --version 0.8.1 --locked
+cargo install --path lsp --locked
 ```
 
 Проверьте `:lsp-restart` после открытия файла `.ktav`. Диагностика

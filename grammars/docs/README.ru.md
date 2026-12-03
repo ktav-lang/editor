@@ -36,7 +36,7 @@
 
 1. В окне VS Code откройте Command Palette и выполните
    `Developer: Inspect Editor Tokens and Scopes`.
-2. Откройте любой пример из `spec/versions/0.8/tests/valid/**/*.ktav`.
+2. Откройте любой пример из `spec/versions/0.9/tests/valid/**/*.ktav`.
 3. Щёлкните по токену; панель покажет разрешённую цепочку scope. Каждый
    scope из раздела «Классы токенов» ниже должен появляться на
    соответствующем токене.

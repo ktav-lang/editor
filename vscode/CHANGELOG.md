@@ -9,6 +9,11 @@ valid spec 0.8.1 fixtures; explicit vectors keep `0O17`, `0B101` and
 signed uppercase prefixes as Strings in pair, array and inline contexts.
 LSP diagnostics inherit the explicit-root EOF fix. Update EN/RU/ZH docs.
 
+## [0.9.0] — Unreleased (release candidate)
+
+Align with `ktav-lsp` 0.9.0 (source-bound, unpublished). Corpus coverage
+targets the spec 0.9 tests tree. No marketplace or registry publication.
+
 ## [0.8.0] — 2026-09-30
 
 All three components (`ktav-lsp`, the VS Code extension, the IntelliJ
