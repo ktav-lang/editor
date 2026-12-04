@@ -808,6 +808,19 @@ def main():
 
         project_dir = temp / 'project'
         project_dir.mkdir()
+        # Open an existing directory-based IDEA project, not a folder that
+        # first needs interactive project creation or import.
+        idea = project_dir / '.idea'
+        idea.mkdir()
+        (idea / 'misc.xml').write_text('<project version="4"/>', encoding='utf-8')
+        (idea / 'modules.xml').write_text(
+            '<project version="4"><component name="ProjectModuleManager"><modules>'
+            '<module fileurl="file://$PROJECT_DIR$/fixture.iml" filepath="$PROJECT_DIR$/fixture.iml"/>'
+            '</modules></component></project>', encoding='utf-8')
+        (project_dir / 'fixture.iml').write_text(
+            '<module type="EMPTY_MODULE" version="4"><component name="NewModuleRootManager">'
+            '<content url="file://$MODULE_DIR$"/><orderEntry type="sourceFolder" forTests="false"/>'
+            '</component></module>', encoding='utf-8')
         shutil.copyfile(fixture, project_dir / fixture.name)
         # The IDE opens the copied file inside project_dir (see launch args),
         # so diagnostics must be matched against THAT file's URI, not the
