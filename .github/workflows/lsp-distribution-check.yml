@@ -137,6 +137,13 @@ jobs:
               raise SystemExit('expected exactly one actual IntelliJ ZIP')
           report = subprocess.check_output([sys.executable, '-I', 'scripts/check_lsp_plugin_zip.py', str(archives[0]), 'intellij'])
           (Path(os.environ['RUNNER_TEMP']) / 'intellij-lsp-distribution.json').write_bytes(report)
+      - name: Ensure the X11 diagnostic utility is available
+        run: |
+          if ! command -v xwininfo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends x11-utils
+          fi
+          command -v xwininfo
       - name: Consumer smoke of the final plugin ZIP (bundled LSP, real IDE)
         # Same consumer proof as release.yml: runs the PACKAGED plugin from
         # the exact ZIP produced above inside a real IDE with empty
