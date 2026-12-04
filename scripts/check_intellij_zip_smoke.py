@@ -35,6 +35,10 @@ Proves real end-user behaviour, not archive structure:
      bundled binary: bundled-path discovery, initialize response, and
      publishDiagnostics carrying the expected `BadEscapeSequence` error.
 
+On timeout only, an optional X11 snapshot records bounded window visibility
+and focus categories inside the same Xvfb display. This is diagnostic evidence,
+not a root-cause determination or smoke success evidence.
+
 This is a consumer proof: it executes the packaged plugin, not the source
 tree, and fails on timeout or on any missing marker.
 
@@ -509,7 +513,299 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
     return completed
 
 
-# These counters describe log markers, not inferred IDE state.
+# X11 window labels are classified locally and never leave the probe process.
+# Only these fixed category names and bounded integer counts enter inventory.
+_X11_CATEGORIES = (
+    'ide_frame',
+    'welcome_first_run',
+    'agreement_license',
+    'import_config',
+    'trust_project',
+    'other',
+)
+_X11_STATUSES = frozenset((
+    'available', 'xwininfo_unavailable', 'focus_unavailable', 'query_failed',
+))
+_X11_COUNT_LIMIT = 100000
+_X11_MAX_INSPECTED = 12
+
+
+def _empty_x11_inventory(status='query_failed'):
+    if status not in _X11_STATUSES:
+        status = 'query_failed'
+    return {
+        'status': status,
+        'root_window_count': 0,
+        'inspected_window_count': 0,
+        'visible_window_count': 0,
+        'focused_window_count': 0,
+        'focused_visible_window_count': 0,
+        'categories': {
+            category: {'visible_count': 0, 'focused_count': 0}
+            for category in _X11_CATEGORIES
+        },
+    }
+
+
+def _bounded_x11_count(value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    return min(max(value, 0), _X11_COUNT_LIMIT)
+
+
+def _normalise_x11_inventory(value):
+    status = value.get('status') if isinstance(value, dict) else None
+    inventory = _empty_x11_inventory(status)
+    if not isinstance(value, dict):
+        return inventory
+    for key in (
+        'root_window_count', 'inspected_window_count', 'visible_window_count',
+        'focused_window_count', 'focused_visible_window_count',
+    ):
+        inventory[key] = _bounded_x11_count(value.get(key))
+    categories = value.get('categories')
+    if isinstance(categories, dict):
+        for category in _X11_CATEGORIES:
+            counts = categories.get(category)
+            if isinstance(counts, dict):
+                inventory['categories'][category] = {
+                    key: _bounded_x11_count(counts.get(key))
+                    for key in ('visible_count', 'focused_count')
+                }
+    return inventory
+
+
+def _write_x11_inventory(inventory_path, inventory):
+    """Atomically write only fixed X11 statuses/categories and bounded counts."""
+    temporary = inventory_path.with_name(inventory_path.name + '.tmp')
+    try:
+        safe_inventory = _normalise_x11_inventory(inventory)
+        temporary.write_text(
+            json.dumps(safe_inventory, separators=(',', ':')) + '\n',
+            encoding='utf-8',
+        )
+        temporary.replace(inventory_path)
+    except OSError:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+
+
+def _read_x11_inventory(inventory_path):
+    """Read a sanitized X11 snapshot; malformed/missing data stays diagnostic."""
+    try:
+        return _normalise_x11_inventory(
+            json.loads(inventory_path.read_text(encoding='utf-8'))
+        )
+    except (OSError, ValueError, TypeError, UnicodeError):
+        return _empty_x11_inventory('query_failed')
+
+
+def _classify_x11_window(description):
+    """Map ephemeral X11 title/class text to one fixed, non-sensitive enum."""
+    text = description.casefold()
+    if 'trust' in text and 'project' in text:
+        return 'trust_project'
+    if any(token in text for token in ('license', 'agreement', 'terms of use')):
+        return 'agreement_license'
+    if 'import' in text and any(token in text for token in ('config', 'setting')):
+        return 'import_config'
+    if 'welcome' in text or ('first' in text and 'run' in text):
+        return 'welcome_first_run'
+    if any(token in text for token in ('intellij', 'jetbrains', 'idea')):
+        return 'ide_frame'
+    return 'other'
+
+
+def _x11_capture(command):
+    """Run a short X11 query without retaining stderr or exposing failures."""
+    try:
+        result = subprocess.run(
+            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding='utf-8', errors='replace', timeout=1,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def _collect_x11_inventory():
+    """Observe root-child visibility/focus; return only fixed categories/counts."""
+    xwininfo = shutil.which('xwininfo')
+    if xwininfo is None:
+        return _empty_x11_inventory('xwininfo_unavailable')
+    tree = _x11_capture([xwininfo, '-root', '-tree'])
+    if tree is None:
+        return _empty_x11_inventory('query_failed')
+
+    # Window IDs and descriptive text exist only in this local frame. They are
+    # neither serialized nor returned; inventory stores category counts only.
+    candidates = []
+    for line in tree.splitlines():
+        match = re.match(r'^([ \t]*)(0x[0-9a-fA-F]+)(?:[ \t]+(.*))?$', line)
+        if match:
+            candidates.append((len(match.group(1)), int(match.group(2), 16), match.group(3) or ''))
+    direct_children = []
+    if candidates:
+        root_child_indent = min(item[0] for item in candidates)
+        direct_children = [
+            (window_id, _classify_x11_window(description))
+            for indent, window_id, description in candidates
+            if indent == root_child_indent
+        ][: _X11_COUNT_LIMIT]
+
+    inventory = _empty_x11_inventory()
+    inventory['root_window_count'] = _bounded_x11_count(len(direct_children))
+    categories_by_id = {window_id: category for window_id, category in direct_children}
+    # Xvfb need not have an EWMH window manager. Query the X server
+    # directly and map a focused child to its top-level ancestor.
+    import ctypes as ct
+    active_id = None
+    focus_available = False
+    focus_query_failed = True
+    try:
+        lib = ct.CDLL('libX11.so.6')
+        lib.XOpenDisplay.argtypes = [ct.c_char_p]
+        lib.XOpenDisplay.restype = ct.c_void_p
+        lib.XGetInputFocus.argtypes = [ct.c_void_p, ct.POINTER(ct.c_ulong), ct.POINTER(ct.c_int)]
+        lib.XGetInputFocus.restype = ct.c_int
+        lib.XCloseDisplay.argtypes = [ct.c_void_p]
+        display = lib.XOpenDisplay(None)
+        if display:
+            try:
+                focused = ct.c_ulong()
+                revert = ct.c_int()
+                focus_available = True
+                if lib.XGetInputFocus(display, ct.byref(focused), ct.byref(revert)):
+                    focus_query_failed = False
+                    top = None
+                    for indent, window_id, _ in candidates:
+                        if indent == root_child_indent:
+                            top = window_id
+                        if window_id == focused.value:
+                            active_id = top
+                            break
+            finally:
+                lib.XCloseDisplay(display)
+    except (AttributeError, OSError):
+        pass
+
+    if active_id in categories_by_id:
+        inventory['focused_window_count'] = 1
+        inventory['categories'][categories_by_id[active_id]]['focused_count'] = 1
+
+    sampled = direct_children[:_X11_MAX_INSPECTED]
+    if active_id in categories_by_id and all(window_id != active_id for window_id, _ in sampled):
+        sampled = sampled[:max(_X11_MAX_INSPECTED - 1, 0)] + [(active_id, categories_by_id[active_id])]
+
+    query_failed = False
+    visible_ids = set()
+    for window_id, category in sampled:
+        inventory['inspected_window_count'] += 1
+        details = _x11_capture([xwininfo, '-id', str(window_id)])
+        if details is None:
+            query_failed = True
+            continue
+        if re.search(r'^\s*Map State:\s*IsViewable\s*$', details, re.MULTILINE):
+            inventory['visible_window_count'] += 1
+            inventory['categories'][category]['visible_count'] += 1
+            visible_ids.add(window_id)
+    if active_id in visible_ids:
+        inventory['focused_visible_window_count'] = 1
+
+    if query_failed or focus_query_failed:
+        inventory['status'] = 'query_failed'
+    elif not focus_available:
+        inventory['status'] = 'focus_unavailable'
+    else:
+        inventory['status'] = 'available'
+    return _normalise_x11_inventory(inventory)
+
+
+def _x11_probe(inventory_path, request_path):
+    """Child-only X11 probe: query once after the parent signals a timeout."""
+    while not request_path.exists():
+        time.sleep(0.2)
+    try:
+        inventory = _collect_x11_inventory()
+    except Exception:
+        # Never expose command errors, titles, IDs, or other probe details.
+        inventory = _empty_x11_inventory('query_failed')
+    _write_x11_inventory(inventory_path, inventory)
+
+
+def _stop_child(child):
+    if child is None or child.poll() is not None:
+        return
+    try:
+        child.terminate()
+    except ProcessLookupError:
+        return
+    try:
+        child.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        try:
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def _x11_launch(inventory_path, request_path, ide_command):
+    """Run the IDE and a dormant probe as children of xvfb-run on one display."""
+    environment = dict(os.environ)
+    monitor = None
+    try:
+        monitor = subprocess.Popen(
+            [
+                sys.executable, str(Path(__file__).resolve()), '_x11-probe',
+                str(inventory_path), str(request_path),
+            ],
+            env=environment, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        # Observation is optional; the IDE must still run without a monitor.
+        pass
+    ide = None
+    previous_handlers = {}
+
+    def interrupted(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    try:
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            previous_handlers[signum] = signal.signal(signum, interrupted)
+        ide = subprocess.Popen(
+            ide_command, env=environment, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        return ide.wait()
+    finally:
+        _stop_child(ide)
+        _stop_child(monitor)
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
+
+
+def _request_x11_observation(inventory_path, request_path):
+    """Ask the in-display child for one bounded timeout-only snapshot."""
+    try:
+        request_path.touch(exist_ok=True)
+    except OSError:
+        return _empty_x11_inventory('query_failed')
+    deadline = time.monotonic() + 18
+    while time.monotonic() < deadline:
+        if inventory_path.is_file():
+            return _read_x11_inventory(inventory_path)
+        time.sleep(0.1)
+    return _read_x11_inventory(inventory_path)
+
+
+
+# These log counters describe marker hits, not inferred IDE state.
 _EARLY_MARKERS = {
     # Categories only: an exception's message, stack or path is never emitted.
     'ide_plugin_exception': ('pluginexception',),
@@ -643,14 +939,18 @@ def _log_inventory(log_path, expected_bundled, fixture_uri):
     return inventory
 
 
-def _report_timeout(log_path, expected_bundled, fixture_uri=None):
-    """Fail with a structured, evidence-only inventory.
+def _report_timeout(log_path, expected_bundled, fixture_uri=None,
+                    x11_inventory_path=None, x11_request_path=None):
+    """Fail with structured evidence without claiming a root cause.
 
-    Intentionally reports evidence only (never a root cause). Prints only
-    fixed sentences, fixed keys, and integer values derived from the whole
-    log — no raw log lines, paths, URIs, payloads, or exception text.
-    Runs BEFORE main()'s temp cleanup.
+    Prints fixed log markers plus an optional timeout-only X11 category/count
+    snapshot. Neither inventory establishes causality or counts as smoke
+    success. Runs BEFORE main()'s temp cleanup.
     """
+    if x11_inventory_path is not None and x11_request_path is not None:
+        x11 = _request_x11_observation(x11_inventory_path, x11_request_path)
+    else:
+        x11 = _empty_x11_inventory('query_failed')
     inventory = _log_inventory(log_path, expected_bundled, fixture_uri)
     print('intellij zip smoke: timed out waiting for bundled-LSP diagnostic round trip')
     print('  evidence inventory (fixed names and integer counts from the final log snapshot):')
@@ -673,6 +973,17 @@ def _report_timeout(log_path, expected_bundled, fixture_uri=None):
         print(f'    {key}: {inventory[key]}')
     for key in ('exception_types', 'stack_symbols'):
         print(f"    {key}: {', '.join(inventory.get(key, [])) or 'none'}")
+    print('  optional X11 observation (timeout-only, diagnostic; not causal or smoke evidence):')
+    for key in (
+        'status', 'root_window_count', 'inspected_window_count',
+        'visible_window_count', 'focused_window_count',
+        'focused_visible_window_count',
+    ):
+        print(f'    x11_{key}: {x11[key]}')
+    for category in _X11_CATEGORIES:
+        counts = x11['categories'][category]
+        print(f'    x11_{category}_visible_count: {counts["visible_count"]}')
+        print(f'    x11_{category}_focused_count: {counts["focused_count"]}')
     raise SystemExit(
         'intellij zip smoke: timed out waiting for bundled-LSP diagnostic '
         'round trip (see evidence inventory above)'
@@ -714,8 +1025,15 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
     # all) would open only the project view, which never triggers a
     # language-server round trip; opening the file explicitly is what makes
     # the plugin attach and produce publishDiagnostics.
+    x11_inventory_path = temp / 'x11-inventory.json'
+    x11_request_path = temp / 'x11-observe'
     process = subprocess.Popen(
-        ['xvfb-run', '-a', str(ide_dir / 'bin/idea.sh'), str(project_dir), str(project_dir / FIXTURE_SOURCE.name)],
+        [
+            'xvfb-run', '-a', sys.executable, str(Path(__file__).resolve()),
+            '_x11-launch', str(x11_inventory_path), str(x11_request_path),
+            str(ide_dir / 'bin/idea.sh'), str(project_dir),
+            str(project_dir / FIXTURE_SOURCE.name),
+        ],
         env=environment, start_new_session=True,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
@@ -739,7 +1057,10 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
                 if triple is not None:
                     return triple
             time.sleep(2)
-        _report_timeout(log_path, expected_bundled, fixture_uri)
+        _report_timeout(
+            log_path, expected_bundled, fixture_uri,
+            x11_inventory_path, x11_request_path,
+        )
     finally:
         # Terminate the whole process group regardless of the leader's state:
         # xvfb-run may have already exited while IDEA descendants (same group,
@@ -852,4 +1173,13 @@ def main():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '_x11-launch':
+        if len(sys.argv) < 6:
+            raise SystemExit(2)
+        raise SystemExit(_x11_launch(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4:]))
+    if len(sys.argv) > 1 and sys.argv[1] == '_x11-probe':
+        if len(sys.argv) != 4:
+            raise SystemExit(2)
+        _x11_probe(Path(sys.argv[2]), Path(sys.argv[3]))
+        raise SystemExit(0)
     main()
