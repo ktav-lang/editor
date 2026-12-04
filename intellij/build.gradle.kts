@@ -7,6 +7,7 @@
 // IntelliJ Platform IDE artifacts as ordinary dependencies, instead of
 // downloading a sandbox SDK lazily at task-graph time.
 
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -407,7 +408,7 @@ val verifyPublishZipDigest = tasks.register("verifyPublishZipDigest") {
                 "publishPlugin refuses to run ungated: capture the SHA-256 of the " +
                 "consumer-smoked ZIP and export it before publishing."
         }
-        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val md = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buf = ByteArray(64 * 1024)
             while (true) {
