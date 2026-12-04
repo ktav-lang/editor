@@ -78,11 +78,11 @@ DISCOVERY_PREFIX = '[Ktav Discovery] Using bundled path: '
 RESOLVED_PREFIX = '[Ktav Discovery] Resolved server command: '
 START_PREFIX = '[Ktav LSP Client] Starting process: '
 # Printed AFTER the ProcessBuilder launch succeeded (KtavLspClient.kt:
-# `log.info("[Ktav LSP Client] Process started, PID=${startedProcess.pid()} ...")`),
+# `log.info("[Ktav LSP Client] Process started: command=$serverCommand PID=...")`),
 # so this — unlike the Starting-process record — proves the child process
-# was actually created.
+# was actually created, and carries the exact command it was launched with.
 PROCESS_STARTED_RE = re.compile(
-    r'\[Ktav LSP Client\] Process started, PID=([0-9]+) '
+    r'\[Ktav LSP Client\] Process started: command=(.*?) PID=([0-9]+) '
     r'\(client=([0-9a-fA-F-]{36})\)\s*$'
 )
 FALLBACK_MARKER = 'falling back to PATH lookup'
@@ -331,10 +331,11 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
          ktav-lsp) the only possible resolution is the bundled binary;
       3. `[Ktav LSP Client] Starting process: <cmd>` — the launch intent,
          with the exact same path and the same id;
-      4. `[Ktav LSP Client] Process started, PID=<decimal>` — printed after
-         ProcessBuilder succeeds (KtavLspClient.kt), so this is the actual
-         child-process proof. Must occur after (3) and before (5), with the
-         same id and a positive decimal PID;
+      4. `[Ktav LSP Client] Process started: command=<cmd> PID=<decimal>` —
+         printed after ProcessBuilder succeeds (KtavLspClient.kt), so this
+         is the actual child-process proof. Must occur after (3) and before
+         (5), with the same id, a positive decimal PID, and the exact same
+         path in its command field;
       5. `[Ktav LSP Client] Initialize response received`;
       6. a `publishDiagnostics` record with the fixture URI and the
          BadEscapeSequence diagnostic.
@@ -446,10 +447,17 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
 
         started_match = PROCESS_STARTED_RE.search(line)
         if started_match is not None:
-            pid_text, started_client = started_match.group(1), started_match.group(2)
+            started_command, pid_text, started_client = (
+                started_match.group(1), started_match.group(2), started_match.group(3),
+            )
             pid = int(pid_text)
             if pid <= 0:
                 die(f'process-start record carries a non-positive PID: {pid_text}')
+            if Path(started_command).resolve() != expected_bundled:
+                die(
+                    f'process actually started with command {started_command} '
+                    f'instead of the bundled binary ({expected_bundled})'
+                )
             state = sessions.get(started_client)
             if state is not None and state['stage'] == 2:
                 # This record is printed after ProcessBuilder succeeded

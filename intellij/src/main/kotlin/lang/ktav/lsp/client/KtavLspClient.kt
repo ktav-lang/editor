@@ -55,7 +55,7 @@ class KtavLspClient internal constructor(
                     process = startedProcess
                     LspTransport(startedProcess, ::handleNotification).also { transport = it }
                 }
-                log.info("[Ktav LSP Client] Process started, PID=${startedProcess.pid()} (client=$correlationId)")
+                log.info("[Ktav LSP Client] Process started: command=$serverCommand PID=${startedProcess.pid()} (client=$correlationId)")
                 log.info("[Ktav LSP Client] Transport created, sending initialize request")
 
                 // Send initialize request

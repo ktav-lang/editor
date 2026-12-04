@@ -27,6 +27,23 @@ jobs:
         with:
           ref: ${{ env.SOURCE_REF }}
           persist-credentials: false
+      # Capture the tooling SHA IMMEDIATELY after the FIRST checkout — before
+      # any staging copy and before the second checkout rewinds HEAD. This is
+      # the provenance link the reviewer requires: the hash of the checkout
+      # the helpers were actually copied from, never taken from the event or
+      # the later overlay checkout.
+      - name: Capture tooling SHA from the first checkout
+        shell: bash
+        env:
+          EXPECTED_REF: ${{ env.SOURCE_REF }}
+        run: |
+          set -euo pipefail
+          tooling_ref=$(git rev-parse HEAD)
+          if [ "$tooling_ref" != "$EXPECTED_REF" ]; then
+            echo "::error::first checkout HEAD ($tooling_ref) does not match SOURCE_REF ($EXPECTED_REF)"
+            exit 1
+          fi
+          echo "TOOLING_REF=$tooling_ref" >> "$GITHUB_ENV"
       - name: Preserve source-backed notice tools and build hook
         shell: python
         run: |
@@ -57,10 +74,11 @@ jobs:
           source_ref = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           if source_ref != os.environ['SOURCE_REF']:
               raise SystemExit('unexpected LSP release source')
-          # Provenance must record the SHA of the tooling checkout itself
-          # (HEAD here), not the event SHA: staging tools were taken from a
-          # dedicated checkout pinned to SOURCE_REF, not from GITHUB_SHA.
-          tooling_ref = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          # Provenance must record the SHA captured right after the FIRST
+          # checkout (TOOLING_REF via GITHUB_ENV) — the checkout the tools
+          # above were staged from — never the event SHA or this overlay
+          # checkout's HEAD.
+          tooling_ref = os.environ['TOOLING_REF']
           if tooling_ref != os.environ['SOURCE_REF']:
               raise SystemExit('unexpected LSP release tooling ref')
           stage = Path(os.environ['RUNNER_TEMP']) / 'lsp-notice-tools'
