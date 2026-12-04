@@ -511,6 +511,23 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
 
 # These counters describe log markers, not inferred IDE state.
 _EARLY_MARKERS = {
+    # Categories only: an exception's message, stack or path is never emitted.
+    'ide_plugin_exception': ('pluginexception',),
+    'ide_descriptor_error': ('descriptor', 'error'),
+    'ide_missing_class': ('classnotfoundexception',),
+    'ide_missing_class_definition': ('noclassdeffounderror',),
+    'ide_missing_method': ('nosuchmethoderror',),
+    'ide_initializer_error': ('exceptionininitializererror',),
+    'ide_unsupported_class_version': ('unsupportedclassversionerror',),
+    'ide_illegal_access': ('illegalaccess',),
+    'ide_inaccessible_module': ('inaccessibleobjectexception',),
+    'ide_unsatisfied_dependency': ('requires plugin',),
+    'ide_initialization_failed': ('initialization failed',),
+    'ide_project_opened': ('project opened',),
+    'ide_project_open_error': ('project', 'cannot open'),
+    'ide_agreement_reference': ('agreement',),
+    'ide_import_config_reference': ('import', 'config'),
+    'ide_startup_wizard_reference': ('startupwizard',),
     'plugin_list_with_ktav': ('loaded custom plugins', 'ktav'),
     'ktav_plugin_error': ('plugin', 'ktav', 'error'),
     'ktav_incompatibility': ('incompatible', 'ktav'),
