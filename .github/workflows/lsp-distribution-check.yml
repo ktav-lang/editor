@@ -137,6 +137,12 @@ jobs:
               raise SystemExit('expected exactly one actual IntelliJ ZIP')
           report = subprocess.check_output([sys.executable, '-I', 'scripts/check_lsp_plugin_zip.py', str(archives[0]), 'intellij'])
           (Path(os.environ['RUNNER_TEMP']) / 'intellij-lsp-distribution.json').write_bytes(report)
+      - name: Save candidate ZIP for manual IDE testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: lsp-candidate-intellij
+          path: intellij/build/distributions/*.zip
+          if-no-files-found: error
       - name: Ensure the X11 diagnostic utility is available
         run: |
           if ! command -v xwininfo >/dev/null; then
