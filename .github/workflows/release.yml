@@ -492,7 +492,20 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle licenseArtifactInventory checkLicense test verifyPlugin buildPlugin
+      - name: Recheck license and distribution gates before digest capture
+        # MUST run BEFORE the six-payload delivery check and the digest
+        # capture below: this Gradle invocation includes `checkLicense`,
+        # which (via ci/license-init.gradle) depends on
+        # `checkIntellijDistribution` -> `_repackageWithBinaries`, i.e. it
+        # can rewrite the candidate ZIP. Running the mandatory six-payload
+        # delivery check before it would validate a pre-repack archive
+        # while the smoke and the publish gate see different bytes.
+        run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle licenseArtifactInventory checkLicense
       - name: Verify complete LSP legal and source delivery
+        # Runs on the ACTUAL final bytes: it is the last step before the
+        # digest capture, after every Gradle invocation that could repack
+        # the ZIP (last one directly above), so the report below describes
+        # exactly the archive the digest, smoke, and publish gate see.
         shell: python
         run: |
           import os
@@ -504,20 +517,13 @@ jobs:
               raise SystemExit('expected exactly one actual IntelliJ ZIP')
           report = subprocess.check_output([sys.executable, '-I', '../scripts/check_lsp_plugin_zip.py', str(archives[0]), 'intellij'])
           (Path(os.environ['RUNNER_TEMP']) / 'intellij-lsp-distribution.json').write_bytes(report)
-      - name: Recheck license and distribution gates before digest capture
-        # MUST run BEFORE the digest capture below: this Gradle invocation
-        # includes `checkLicense`, which (via ci/license-init.gradle) depends
-        # on `checkIntellijDistribution` -> `_repackageWithBinaries`, i.e. it
-        # can rewrite the candidate ZIP. Running it after the capture would
-        # let the digest describe a stale archive while the smoke and the
-        # publish gate see different bytes.
-        run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle licenseArtifactInventory checkLicense
       - name: Capture candidate ZIP SHA-256 (digest that must survive to publication)
         # Exactly one ZIP is asserted by the delivery step above, and every
-        # Gradle verification invocation (build + license/distribution recheck
-        # above) has already finished, so this digest describes the FINAL
-        # archive. Record it BEFORE the consumer smoke; publishPlugin is gated
-        # on this value by the fail-closed `verifyPublishZipDigest` Gradle
+        # Gradle verification invocation (build + license/distribution
+        # recheck above) has already finished, so this digest describes the
+        # FINAL archive validated by the six-payload delivery check.
+        # Record it BEFORE the consumer smoke; publishPlugin is gated on
+        # this value by the fail-closed `verifyPublishZipDigest` Gradle
         # task in intellij/build.gradle.kts. No Gradle may run between this
         # capture and the publish invocation itself.
         shell: bash

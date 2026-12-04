@@ -56,8 +56,11 @@ async function main(): Promise<void> {
         KTAV_VSIX_EXTENSIONS_DIR: extensionsDir,
         KTAV_VSIX_FIXTURE: fixtureCopy,
       },
+      // The fixture is NOT passed as a launch arg on purpose: opening it
+      // before the suite runs would let the extension activate (and possibly
+      // launch the language server) before the suite installs the fail-closed
+      // PATH trap. The suite opens the document itself, after the trap.
       launchArgs: [
-        fixtureCopy,
         `--extensions-dir=${extensionsDir}`,
         `--user-data-dir=${userDataDir}`,
         // Same xvfb stall guard as runTest.ts.
