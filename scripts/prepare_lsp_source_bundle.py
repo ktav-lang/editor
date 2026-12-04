@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 import urllib.request
 
 ZIG_REVISION = '5ad91a646a753cc3eecd8751e61cf458dadd9ac4'
@@ -53,14 +54,64 @@ def build(evidence, destination, target):
         copy_regular(source, project / relative)
     if (project / 'Cargo.lock').read_bytes() != (evidence / 'Cargo.lock').read_bytes():
         raise ValueError('source bundle lock differs from build evidence')
-    subprocess.run(['cargo', 'vendor', '--locked', '--versioned-dirs', '--manifest-path', str(project / 'Cargo.toml'), str(project / 'vendor')], check=True, stdout=subprocess.PIPE)
-    if (project / 'Cargo.lock').read_bytes() != (evidence / 'Cargo.lock').read_bytes():
-        raise ValueError('vendoring changed release lock')
     config = project / '.cargo/config.toml'
     if config.exists():
         raise ValueError('source already has Cargo configuration requiring review')
+    # Same mechanism as the repository-root .cargo/config.toml (issue #284):
+    # ktav 0.9.0 is not on crates.io yet, and the isolated temp project cannot
+    # see the root config, so pre-seed only the reviewed patch so `cargo
+    # vendor --locked` resolves ktav to the same locked git dependency.
     config.parent.mkdir(exist_ok=True)
-    config.write_text('[source.crates-io]\nreplace-with = "vendored-sources"\n[source.vendored-sources]\ndirectory = "vendor"\n[net]\noffline = true\n', encoding='utf-8')
+    config.write_text(
+        '[patch.crates-io]\n'
+        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "c1d569f60b7f64fe94b5f022082a52c0bcac194e" }\n',
+        encoding='utf-8',
+    )
+    completed = subprocess.run(['cargo', 'vendor', '--locked', '--versioned-dirs', '--manifest-path', 'Cargo.toml', 'vendor'], check=True, cwd=project, stdout=subprocess.PIPE)
+    if (project / 'Cargo.lock').read_bytes() != (evidence / 'Cargo.lock').read_bytes():
+        raise ValueError('vendoring changed release lock')
+    # After vendoring, write the archive's offline rebuild config from the
+    # exact generated snippet cargo vendor printed to stdout. For git-source
+    # packages (ktav) it includes source-specific replacement tables like
+    # [source."git+https://github.com/ktav-lang/rust?rev=..."]; without them
+    # an --offline rebuild could try to reach an uncached git source. Keep
+    # the full generated snippet verbatim, then append net offline and the
+    # same reviewed patch so the locked git dependency still maps into the
+    # vendor tree.
+    KTAV_PATCH = (
+        '[patch.crates-io]\n'
+        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "c1d569f60b7f64fe94b5f022082a52c0bcac194e" }\n'
+    )
+    # cargo vendor prints explanatory prose before the generated TOML config;
+    # only the portion starting at the exact `[source.crates-io]` section header
+    # is valid config. Everything from that line onward (including the git
+    # source replacement table and any other generated source blocks) is kept
+    # verbatim; anything before it is prose and must not be written.
+    generated = completed.stdout.decode('utf-8')
+    marker = '[source.crates-io]'
+    start = generated.find(marker)
+    if start < 0:
+        raise ValueError('cargo vendor output lacks [source.crates-io] config snippet')
+    config_text = generated[start:]
+    if not config_text.endswith('\n'):
+        config_text += '\n'
+    parsed = tomllib.loads(config_text)
+    source_tables = parsed.get('source', {})
+    for required in ('crates-io', 'vendored-sources'):
+        if required not in source_tables:
+            raise ValueError('vendored config lacks source.' + required + ' table')
+    if parsed['source']['vendored-sources'].get('directory') != 'vendor':
+        raise ValueError('vendored config encodes non-relative vendor directory')
+    config.write_text(
+        config_text
+        + '[net]\n'
+        'offline = true\n'
+        + KTAV_PATCH,
+        encoding='utf-8',
+    )
+    # Re-parse the exact bytes written to catch any interaction between the
+    # generated snippet and the appended sections.
+    tomllib.loads(config.read_text(encoding='utf-8'))
     legal = bundle / 'legal'
     legal.mkdir()
     for name in ('NOTICE.json', 'NOTICE.json.gz', 'NOTICE.gnu-startup.txt', 'lsp-zig-runtime-catalog.json', 'COPYRIGHT-library.html', 'rustc.txt', 'source-provenance.json'):

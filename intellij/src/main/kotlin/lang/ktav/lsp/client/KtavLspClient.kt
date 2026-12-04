@@ -16,19 +16,18 @@ import java.util.concurrent.CompletableFuture
 class KtavLspClient internal constructor(
     private val serverCommand: String,
     private val workspaceRoot: String,
-    private val onDiagnostics: (com.google.gson.JsonElement?) -> Unit,
-    private val onPostDiagnostics: () -> Unit,
-    private val startProcess: () -> Process
-) : AutoCloseable {
-    constructor(
-        serverCommand: String,
-        workspaceRoot: String,
-        onDiagnostics: (com.google.gson.JsonElement?) -> Unit = {},
-        onPostDiagnostics: () -> Unit = {}
-    ) : this(serverCommand, workspaceRoot, onDiagnostics, onPostDiagnostics, {
+    private val onDiagnostics: (com.google.gson.JsonElement?) -> Unit = {},
+    private val onPostDiagnostics: () -> Unit = {},
+    private val startProcess: () -> Process = {
         ProcessBuilder(serverCommand).redirectErrorStream(false).directory(File(workspaceRoot)).start()
-    })
-
+    },
+    /**
+     * Stable per-client correlation id (UUID) tying discovery, initialize
+     * and publishDiagnostics log records to one client session. Generated
+     * by the project service and shared with [KtavServerDiscovery.resolve].
+     */
+    private val correlationId: String = java.util.UUID.randomUUID().toString()
+) : AutoCloseable {
     private val log = Logger.getInstance(KtavLspClient::class.java)
     private val lifecycleLock = Any()
     @Volatile private var transport: LspTransport? = null
@@ -42,7 +41,7 @@ class KtavLspClient internal constructor(
     fun initialize(): CompletableFuture<Void> {
         return CompletableFuture.runAsync {
             try {
-                log.info("[Ktav LSP Client] Starting process: $serverCommand")
+                log.info("[Ktav LSP Client] Starting process: $serverCommand (client=$correlationId)")
                 log.info("[Ktav LSP Client] Working directory: $workspaceRoot")
 
                 synchronized(lifecycleLock) { check(!closed) { "LSP client is closed" } }
@@ -56,7 +55,7 @@ class KtavLspClient internal constructor(
                     process = startedProcess
                     LspTransport(startedProcess, ::handleNotification).also { transport = it }
                 }
-                log.info("[Ktav LSP Client] Process started, PID=${startedProcess.pid()}")
+                log.info("[Ktav LSP Client] Process started: command=$serverCommand PID=${startedProcess.pid()} (client=$correlationId)")
                 log.info("[Ktav LSP Client] Transport created, sending initialize request")
 
                 // Send initialize request
@@ -68,7 +67,7 @@ class KtavLspClient internal constructor(
                     activeTransport.sendRequest("initialize", initParams)
                 }.get()
 
-                log.info("[Ktav LSP Client] Initialize response received: $response")
+                log.info("[Ktav LSP Client] Initialize response received: $response (client=$correlationId)")
                 synchronized(lifecycleLock) {
                     if (!closed) isInitialized = true
                 }
@@ -221,7 +220,7 @@ class KtavLspClient internal constructor(
         log.debug("[Ktav LSP Client] Received notification: ${msg.method}")
         when (msg.method) {
             "textDocument/publishDiagnostics" -> {
-                log.info("[Ktav LSP Client] publishDiagnostics received: ${msg.params}")
+                log.info("[Ktav LSP Client] publishDiagnostics received: ${msg.params} (client=$correlationId)")
                 try {
                     onDiagnostics(msg.params)
                     onPostDiagnostics()

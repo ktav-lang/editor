@@ -10,6 +10,14 @@ readme = "README.md"
 keywords = ["lsp", "ktav", "config", "language-server"]
 categories = ["development-tools", "config"]
 rust-version = "1.88"
+# The git core pin lives in the repository-root `.cargo/config.toml`
+# (`[patch.crates-io]`), NOT here: crates.io rejects manifests containing
+# git references. Keeping this manifest registry-only means `cargo publish`
+# succeeds verbatim once ktav 0.9.0 is on crates.io; local/CI builds keep
+# resolving the same reviewed git revision through the root patch (the
+# Cargo.lock already records it as the git source, so `--locked` builds
+# stay byte-identical). `.cargo` must never ship inside this package.
+exclude = [".cargo"]
 
 [[bin]]
 name = "ktav-lsp"
@@ -20,9 +28,11 @@ tower-lsp = "0.20"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Source-bound release candidate: 0.9.0 is unpublished, so the core is
-# pinned to the reviewed ktav-lang/rust revision instead of crates.io.
-ktav = { git = "https://github.com/ktav-lang/rust", rev = "c1d569f60b7f64fe94b5f022082a52c0bcac194e" }
+# Registry-bound declaration: ktav 0.9.0 is the intended core version.
+# While 0.9.0 is still unpublished, the repository-root `.cargo/config.toml`
+# `[patch.crates-io]` entry overrides this dependency to the reviewed
+# ktav-lang/rust revision, so every build continues to work on the git core.
+ktav = { version = "0.9.0" }
 dashmap = "6"
 regex = "1"
 tracing = "0.1"

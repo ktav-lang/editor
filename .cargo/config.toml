@@ -1,0 +1,17 @@
+# Pre-publication core pin (issue #284).
+#
+# lsp/Cargo.toml declares `ktav = { version = "0.9.0" }` so the manifest is
+# crates.io-publishable (crates.io rejects git references). While ktav 0.9.0
+# is NOT yet on crates.io, this repository-root patch keeps every local/CI
+# build resolving the dependency to the reviewed ktav-lang/rust revision —
+# byte-identical to the previous direct git dependency, so lsp/Cargo.lock
+# (which already records the git source) stays valid for all `--locked`
+# builds.
+#
+# The release workflow's crates.io publish step removes this file
+# temporarily (workspace-only, never committed) before running
+# `cargo publish`, so the publish resolves the real registry dependency.
+# Once ktav 0.9.0 is published, delete this file in a follow-up commit.
+
+[patch.crates-io]
+ktav = { git = "https://github.com/ktav-lang/rust", rev = "c1d569f60b7f64fe94b5f022082a52c0bcac194e" }
