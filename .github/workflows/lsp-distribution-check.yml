@@ -17,11 +17,24 @@ jobs:
     name: Verify actual VSIX legal and source delivery
     needs: payloads
     runs-on: ubuntu-latest
+    env:
+      # Same SHA that drives the payloads job: PR head commit, not the merge ref.
+      SOURCE_REF: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.SOURCE_REF }}
           submodules: recursive
           persist-credentials: false
+      - name: Enforce checkout equals payload source SHA
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          echo "HEAD=$head SOURCE_REF=$SOURCE_REF"
+          if [ "$head" != "$SOURCE_REF" ]; then
+            echo "::error::checkout SHA ($head) != payload source SHA ($SOURCE_REF)"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: lsp-plugin-binaries
@@ -44,6 +57,30 @@ jobs:
         run: |
           python3 -I scripts/check_lsp_plugin_zip.py vscode/ktav-license-check.vsix vsix > "$RUNNER_TEMP/vsix-lsp-distribution.json"
           python3 -I vscode/src/test/vsix/vsix_archive.py vscode/ktav-license-check.vsix "$(node -p "require('./vscode/package.json').version")"
+      - name: Compile smoke entry point
+        working-directory: vscode
+        # npm run test:unit already compiles src/** (pretest), so out/test/
+        # exists; this explicit compile makes the smoke dependency clear.
+        run: npm run compile
+      - name: Smoke installed VSIX (consumer proof)
+        timeout-minutes: 10
+        shell: bash
+        # PR job has no publish tokens; blanked defensively so the
+        # downloaded IDE can never see any (same posture as release.yml).
+        # No KTAV_LSP_PATH is set in this job; runVsixSmoke.ts additionally
+        # deletes it (and PATH lookup stays disabled by its own env guards).
+        # Absolute VSIX path; entry point resolved relative to vscode/ cwd.
+        working-directory: vscode
+        env:
+          VSCE_PAT: ''
+          OVSX_PAT: ''
+        run: |
+          set -euo pipefail
+          VSIX="$GITHUB_WORKSPACE/vscode/ktav-license-check.vsix"
+          sha256sum "$VSIX" > "$RUNNER_TEMP/vsix-smoke.sha256"
+          xvfb-run -a node out/test/vsix/runVsixSmoke.js "$VSIX"
+          # The smoked archive must be byte-identical afterwards.
+          sha256sum --check "$RUNNER_TEMP/vsix-smoke.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: lsp-verified-vsix
@@ -57,11 +94,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KTAV_BUILD_STAMP: license-check
+      # Same SHA that drives the payloads job: PR head commit, not the merge ref.
+      SOURCE_REF: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.SOURCE_REF }}
           submodules: recursive
           persist-credentials: false
+      - name: Enforce checkout equals payload source SHA
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          echo "HEAD=$head SOURCE_REF=$SOURCE_REF"
+          if [ "$head" != "$SOURCE_REF" ]; then
+            echo "::error::checkout SHA ($head) != payload source SHA ($SOURCE_REF)"
+            exit 1
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: lsp-plugin-binaries
@@ -88,6 +137,26 @@ jobs:
               raise SystemExit('expected exactly one actual IntelliJ ZIP')
           report = subprocess.check_output([sys.executable, '-I', 'scripts/check_lsp_plugin_zip.py', str(archives[0]), 'intellij'])
           (Path(os.environ['RUNNER_TEMP']) / 'intellij-lsp-distribution.json').write_bytes(report)
+      - name: Consumer smoke of the final plugin ZIP (bundled LSP, real IDE)
+        # Same consumer proof as release.yml: runs the PACKAGED plugin from
+        # the exact ZIP produced above inside a real IDE with empty
+        # server.path and no ktav-lsp on PATH or KTAV_LSP_PATH override.
+        # No network IDE download: the Gradle build above already resolved
+        # and extracted ideaIC 2024.3 into the Gradle user home cache; the
+        # script resolves it from there (fail-closed on absence or
+        # ambiguity) via KTAV_SMOKE_IDE_VERSION. KTAV_SMOKE_IDE_DIR remains
+        # an explicit override.
+        timeout-minutes: 15
+        env:
+          INTELLIJ_PUBLISH_TOKEN: ''
+          KTAV_SMOKE_IDE_VERSION: '2024.3'
+        run: |
+          set -euo pipefail
+          zip=$(ls intellij/build/distributions/*.zip)
+          sha256sum "$zip" > "$RUNNER_TEMP/intellij-smoke.sha256"
+          python3 -I scripts/check_intellij_zip_smoke.py "$zip"
+          # The smoked archive must be byte-identical afterwards.
+          sha256sum --check "$RUNNER_TEMP/intellij-smoke.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: lsp-verified-intellij

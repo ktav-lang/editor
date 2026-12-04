@@ -1,31 +1,26 @@
 name: Release
 
-# Triggered by `git push origin v0.X.Y`. Runs four publish jobs in
-# parallel (vscode → Marketplace+OVSX, intellij → JetBrains
-# Marketplace, lsp → crates.io, github-release → GH Release with
-# notes from CHANGELOG.md). Each subproject's publish step is gated
-# on its own verify step.
+# Triggered by `git push origin v*` or a manual `workflow_dispatch`.
 #
-# Build vs. publish: the build/package steps always run and produce
-# universal artifacts — a fat VSIX bundling all 6 platform LSP binaries
-# and a single IntelliJ plugin zip that loads on every JetBrains IDE on
-# every OS. Publishing is OFF for tag pushes — a `git push origin v*`
-# only builds artifacts and attaches them to the GH Release. Registry
-# publishes run ONLY on a manual `workflow_dispatch` with `publish: true`
-# (re-run the same tag once tokens are configured, version unchanged).
-# Even then each publish is BEST-EFFORT: skipped when its token is unset
-# and marked `continue-on-error`, so a missing token, an Open VSX read-
-# only window, or a pending JetBrains first-upload moderation never
-# blocks the run or the artifact upload.
+# Tag push (v*):
+#   • builds all artifacts (6-platform LSP payloads → fat VSIX + universal
+#     IntelliJ zip),
+#   • creates the GitHub Release and attaches them,
+#   • does NOT run any registry/store publish. Registry and store
+#     publications NEVER happen on a tag push.
 #
-# Dry run: a manual `workflow_dispatch` with `publish: false` (the default)
-# builds and verifies everything exactly like a release but never publishes
-# and never creates a GitHub Release. `tag` may then be left empty (the
-# selected branch is built) or name any branch/tag; the three component
-# versions must then agree with each other instead of with a tag.
+# Manual workflow_dispatch with `publish: false` (the default) is the real
+# dry run: it builds and verifies everything, publishes nothing, and does
+# NOT create a GitHub Release.
 #
-# Optional secrets (set per subproject's environment). Absent → that
-# registry publish is skipped, artifacts still ship to the GH Release:
+# Manual workflow_dispatch with `publish: true` on an existing v* tag is
+# the only path that runs registry/store publishes (re-run the same tag
+# once tokens are configured, version unchanged). Each publish is gated on
+# its own verify/build steps; a missing token still explicitly skips that
+# one publish, but every REQUESTED publish must succeed — failures fail
+# the step and the job (no continue-on-error masking).
+#
+# Each publish is additionally gated on its token secret:
 #   • crates-io  → CARGO_REGISTRY_TOKEN
 #   • npm-vscode → VSCE_PAT (VS Code Marketplace), OVSX_PAT (Open VSX)
 #   • intellij   → INTELLIJ_PUBLISH_TOKEN
@@ -40,7 +35,7 @@ on:
         description: "Tag to build/publish (e.g. v0.1.0, must already exist). Empty = build the selected branch (dry run only)."
         required: false
       publish:
-        description: "Publish to registries (crates.io / Marketplace / Open VSX / JetBrains) and create the GitHub Release. Requires a v* tag. false = dry run. Tag pushes NEVER publish — they only build artifacts."
+        description: "Run registry/store publishes (crates.io / Marketplace / Open VSX / JetBrains). Requires a v* tag. false = dry run: nothing is published and no GitHub Release is created. Tag pushes NEVER publish — they build artifacts and create the GitHub Release only."
         type: boolean
         default: false
 
@@ -62,29 +57,187 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       source_ref: ${{ steps.source.outputs.source_ref }}
+      release_tag: ${{ steps.source.outputs.release_tag }}
     steps:
+      # Validation checkout at the repository default branch: `git ls-remote`
+      # below needs a repository, but must NOT depend on the trigger ref.
+      # On workflow_dispatch there is no tag, so this makes the intent
+      # explicit; on a tag push, an unqualified checkout would land on the
+      # trigger tag instead. The actual release checkout happens AFTER
+      # validation, pinned to the qualified `checkout_ref` (step below).
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
-      - name: Pin selected source commit
-        id: source
-        run: printf 'source_ref=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Compare versions
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Resolve and validate selected source ref
+        id: resolve
+        env:
+          # All user-controllable input reaches this script only via env
+          # vars — never interpolated into the shell command itself.
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          PUSH_REF: ${{ github.ref }}
+          IS_PUBLISH: ${{ inputs.publish }}
         shell: bash
         run: |
-          ref="${{ inputs.tag || github.ref_name }}"
-          lsp_ver=$(awk -F'"' '/^version *= *"/ { print $2; exit }' lsp/Cargo.toml)
-          case "$ref" in
-            v[0-9]*) tag="${ref#v}" ;;
-            *)
-              if [ "${{ inputs.publish }}" = "true" ]; then
-                echo "::error::publish requires a v* tag, got '$ref'"
+          set -euo pipefail
+          require_existing_tag() {
+            # $1 arrives via a shell variable (env above), not via string
+            # interpolation into this script.
+            case "$1" in
+              # Literal v[0-9]* prefix only — no glob metacharacters, no
+              # leading dash, no ASCII control chars (0x01-0x1F, 0x7F).
+              v[0-9]*) ;;
+              *) echo "::error::tag '$1' is not a v* tag"; exit 1 ;;
+            esac
+            # Reject path-component tricks and glob metacharacters that
+            # `git ls-remote` would treat as patterns: '*', '?', '[', ']'.
+            # check-ref-format catches '..', '@{', leading/trailing '/',
+            # '//', component ending in '.lock', etc. The case guards the
+            # remainder, so a match in $1 here is by definition malicious.
+            if ! git check-ref-format --allow-onelevel "refs/tags/$1"; then
+              echo "::error::tag '$1' is not a valid git tag name"; exit 1
+            fi
+            # Reject glob metacharacters that `git ls-remote` would treat
+            # as patterns: '*', '?', '[', ']'. Quoted "$meta" keeps each
+            # value a literal in the case pattern (no re-globbing).
+            for meta in '*' '?' '[' ']'; do
+              case "$1" in
+                *"$meta"*)
+                  echo "::error::tag '$1' contains glob metacharacters and is not a literal tag"; exit 1
+                  ;;
+              esac
+            done
+            # Distinguish "tag absent" (exit code 2) from a transport
+            # failure (any other non-zero status): a network error must
+            # fail visibly, never masquerade as "tag does not exist".
+            if out=$(git ls-remote --exit-code origin "refs/tags/$1"); then
+              :
+            else
+              rc=$?
+              if [ "$rc" -eq 2 ]; then
+                echo "::error::tag '$1' does not exist on origin as refs/tags/$1"
+              else
+                echo "::error::git ls-remote failed with exit code $rc while validating refs/tags/$1 — treating as unavailable, not 'tag absent'"
+              fi
+              exit 1
+            fi
+          }
+          if [ "$EVENT" = "push" ]; then
+            # A tag push MUST be an actual tag ref, never a branch.
+            case "$PUSH_REF" in
+              refs/tags/v[0-9]*)
+                tag="${PUSH_REF#refs/tags/}"
+                require_existing_tag "$tag"
+                {
+                  echo "checkout_ref=$PUSH_REF"
+                  echo "release_tag=$tag"
+                } >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "::error::push event must target refs/tags/v*, got '$PUSH_REF'"
+                exit 1
+                ;;
+            esac
+          elif [ "$IS_PUBLISH" = "true" ]; then
+            # Dispatch publish=true: empty tag must be rejected outright.
+            if [ -z "$INPUT_TAG" ]; then
+              echo "::error::workflow_dispatch with publish=true requires an explicit non-empty 'tag' input"
+              exit 1
+            fi
+            require_existing_tag "$INPUT_TAG"
+            {
+              echo "checkout_ref=refs/tags/$INPUT_TAG"
+              echo "release_tag=$INPUT_TAG"
+            } >> "$GITHUB_OUTPUT"
+          elif [ -n "$INPUT_TAG" ]; then
+            # Dispatch publish=false with an explicit tag: still must be a
+            # real, existing v* tag so the dry run tests release bytes.
+            require_existing_tag "$INPUT_TAG"
+            {
+              echo "checkout_ref=refs/tags/$INPUT_TAG"
+              echo "release_tag=$INPUT_TAG"
+            } >> "$GITHUB_OUTPUT"
+          else
+            # Dispatch publish=false with no tag: plain branch dry run.
+            # The runner-provided $GITHUB_REF must be a branch ref; anything
+            # else is refused before any output is written.
+            case "$GITHUB_REF" in
+              refs/heads/*) echo "Branch dry run on $GITHUB_REF (no tag selected)" ;;
+              *)
+                echo "::error::dispatch dry run without a tag requires a branch ref (refs/heads/*), got '$GITHUB_REF' — provide an explicit existing v* tag instead"
+                exit 1
+                ;;
+            esac
+            {
+              echo "checkout_ref=$GITHUB_REF"
+              echo "release_tag="
+            } >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        with:
+          # Always the qualified, already-validated ref (or pinned branch
+          # ref for a dry run) — never a raw, unvalidated user string.
+          ref: ${{ steps.resolve.outputs.checkout_ref }}
+      - name: Pin selected source commit
+        id: source
+        env:
+          RELEASE_TAG: ${{ steps.resolve.outputs.release_tag }}
+          # Payload event data reaches the script only via env — never
+          # interpolated into the shell command itself. On `push`, EVENT_SHA
+          # is the commit SHA the tag pointed to when the push happened;
+          # comparing it against the peeled tag commit below closes the
+          # window where the tag is moved between the push and the fetch
+          # here. workflow_dispatch makes no such claim about github.sha.
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$RELEASE_TAG" ]; then
+            # Prove HEAD is the TAG's peeled commit, not a same-named branch:
+            # fetch the tag explicitly and compare rev-parsed commits.
+            git fetch --force --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            head_sha=$(git rev-parse HEAD)
+            tag_commit=$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")
+            if [ "$head_sha" != "$tag_commit" ]; then
+              echo "::error::checked-out HEAD ($head_sha) is not the commit of refs/tags/$RELEASE_TAG ($tag_commit)"
+              exit 1
+            fi
+            if [ "$EVENT_NAME" = "push" ]; then
+              # A tag push pins the run to the payload SHA: the fetched tag's
+              # peeled commit must also equal github.sha, so a tag moved
+              # between the triggering push and this fetch fails here —
+              # before any output/source job starts.
+              if [ "$tag_commit" != "$EVENT_SHA" ]; then
+                echo "::error::refs/tags/$RELEASE_TAG ($tag_commit) no longer matches the pushed event SHA ($EVENT_SHA) — the tag moved; re-push it or re-run"
                 exit 1
               fi
-              echo "Dry run on '$ref': components must agree with each other"
-              tag="$lsp_ver"
-              ;;
-          esac
+            fi
+          fi
+          sha=$(git rev-parse HEAD)
+          {
+            echo "source_ref=$sha"
+            echo "release_tag=$RELEASE_TAG"
+          } >> "$GITHUB_OUTPUT"
+      - name: Compare versions
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.source.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          lsp_ver=$(awk -F'"' '/^version *= *"/ { print $2; exit }' lsp/Cargo.toml)
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "Dry run on a branch: components must agree with each other"
+            tag="$lsp_ver"
+          else
+            case "$RELEASE_TAG" in
+              v[0-9]*) tag="${RELEASE_TAG#v}" ;;
+              *)
+                echo "::error::selected release tag '$RELEASE_TAG' is not a v* tag"
+                exit 1
+                ;;
+            esac
+          fi
           echo "Tag version: $tag"
 
           vscode_ver=$(node -p "require('./vscode/package.json').version")
@@ -123,7 +276,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          # Pinned to the exact commit validated by verify-versions.
+          ref: ${{ needs.verify-versions.outputs.source_ref }}
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -132,14 +286,48 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --release --all-targets -- -D warnings
       - run: cargo test --locked --release
-      - name: cargo publish
-        # Publishes only on a manual dispatch with publish=true; tag pushes
-        # build only. Best-effort: skip without a token, and don't fail the
-        # run if this version was already published. fmt/clippy/test above
-        # still gate the build, so a genuinely broken crate blocks the run.
+      - name: Check ktav core availability on crates.io
+        id: core_check
+        # Requested publish path only. Strict probe semantics:
+        #   • HTTP 404 → ktav not on crates.io yet: skip with an explicit
+        #     message (the run stays green; re-run after core is published).
+        #   • HTTP 200 → proceed with publish.
+        #   • curl transport failure (DNS, TLS, timeout) → the command
+        #     fails and the step fails: network problems must never be
+        #     misread as "core absent".
+        #   • any other HTTP status (429 rate limit, 5xx, redirects to
+        #     error pages) → fail visibly instead of skipping.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' }}
-        continue-on-error: true
-        run: cargo publish --locked
+        run: |
+          # No -f and no `|| true`: any HTTP response returns its status
+          # code, while transport errors propagate as a non-zero exit and
+          # fail this step under `set -e`.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' https://crates.io/api/v1/crates/ktav/0.9.0)
+          if [ "$code" = "200" ]; then
+            echo "ktav 0.9.0 available on crates.io — proceeding with publish"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = "404" ]; then
+            echo "::notice::Skipping ktav-lsp crates.io publish: dependency ktav 0.9.0 is not yet on crates.io (HTTP 404). Re-run this dispatch after the core is published."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::crates.io availability probe for ktav 0.9.0 returned unexpected HTTP $code — not treating this as 'core absent'."
+            exit 1
+          fi
+      - name: cargo publish
+        # Publishes ONLY on a manual dispatch with publish=true AND the
+        # registry core confirmed available (HTTP 200 above); anything
+        # other than 200/404 already failed the probe step, so this never
+        # runs on an unknown state. No continue-on-error: a genuine publish
+        # failure fails this job. fmt/clippy/test above still gate the
+        # build, so a broken crate blocks the run earlier.
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' && steps.core_check.outputs.available == 'true' }}
+        run: |
+          # Temporarily drop the repository-root pre-publication git patch
+          # (workspace-only change, never committed) so this publish resolves
+          # ktav from crates.io. The lock file is updated git → registry here;
+          # --locked would reject that switch.
+          mv ../.cargo/config.toml ../.cargo/config.toml.prepublish
+          cargo publish
 
   # ------------------------------------------------------------------
   # lsp — cross-compile binaries for 6 platforms; uploaded as artifacts
@@ -168,7 +356,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.verify-versions.outputs.source_ref }}
           submodules: recursive
 
       - uses: actions/download-artifact@v5
@@ -222,30 +410,34 @@ jobs:
       - name: Smoke installed VSIX
         timeout-minutes: 10
         shell: bash
+        # The release job exports VSCE_PAT/OVSX_PAT at job level for the
+        # publish steps' `if:` gating; the downloaded IDE/extension under
+        # test must never see them. Blank them for this step only.
+        env:
+          VSCE_PAT: ''
+          OVSX_PAT: ''
         run: |
           sha256sum --check "$VSIX.sha256"
           xvfb-run -a node out/test/vsix/runVsixSmoke.js "$PWD/$VSIX"
           sha256sum --check "$VSIX.sha256"
       - name: Publish to VS Code Marketplace
         # Publishes only on a manual dispatch with publish=true; tag pushes
-        # build only. The Marketplace PAT requires an Azure DevOps org (behind
-        # an Azure subscription wall) — when VSCE_PAT is unset the step skips
-        # and the fat VSIX still ships as a GH Release artifact for manual
-        # upload. continue-on-error keeps a failed publish from blocking the run.
+        # and dry runs never publish. Skipped explicitly when VSCE_PAT is
+        # unset (the fat VSIX still ships as a GH Release artifact for
+        # manual upload). No continue-on-error: a requested publish that
+        # fails fails the job.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.VSCE_PAT != '' }}
-        continue-on-error: true
         run: |
           sha256sum --check "$VSIX.sha256"
           npx vsce publish --packagePath "$VSIX" --pat "$VSCE_PAT"
           sha256sum --check "$VSIX.sha256"
       - name: Publish to Open VSX
         # Publishes only on a manual dispatch with publish=true; tag pushes
-        # build only. Skipped when OVSX_PAT is unset. continue-on-error so an
-        # Open VSX read-only maintenance window, or a namespace not yet
-        # created, doesn't fail the run — re-run later with
-        # `ovsx publish ktav-<ver>.vsix --pat <token>` (no rebuild needed).
+        # and dry runs never publish. Skipped explicitly when OVSX_PAT is
+        # unset. No continue-on-error: a requested publish that fails (e.g.
+        # a read-only maintenance window or missing namespace) fails the
+        # job and must be re-run deliberately.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.OVSX_PAT != '' }}
-        continue-on-error: true
         run: |
           sha256sum --check "$VSIX.sha256"
           npx ovsx publish "$VSIX" --pat "$OVSX_PAT"
@@ -278,7 +470,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.verify-versions.outputs.source_ref }}
           submodules: recursive
 
       - uses: actions/download-artifact@v5
@@ -312,19 +504,81 @@ jobs:
               raise SystemExit('expected exactly one actual IntelliJ ZIP')
           report = subprocess.check_output([sys.executable, '-I', '../scripts/check_lsp_plugin_zip.py', str(archives[0]), 'intellij'])
           (Path(os.environ['RUNNER_TEMP']) / 'intellij-lsp-distribution.json').write_bytes(report)
+      - name: Recheck license and distribution gates before digest capture
+        # MUST run BEFORE the digest capture below: this Gradle invocation
+        # includes `checkLicense`, which (via ci/license-init.gradle) depends
+        # on `checkIntellijDistribution` -> `_repackageWithBinaries`, i.e. it
+        # can rewrite the candidate ZIP. Running it after the capture would
+        # let the digest describe a stale archive while the smoke and the
+        # publish gate see different bytes.
+        run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle licenseArtifactInventory checkLicense
+      - name: Capture candidate ZIP SHA-256 (digest that must survive to publication)
+        # Exactly one ZIP is asserted by the delivery step above, and every
+        # Gradle verification invocation (build + license/distribution recheck
+        # above) has already finished, so this digest describes the FINAL
+        # archive. Record it BEFORE the consumer smoke; publishPlugin is gated
+        # on this value by the fail-closed `verifyPublishZipDigest` Gradle
+        # task in intellij/build.gradle.kts. No Gradle may run between this
+        # capture and the publish invocation itself.
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(build/distributions/*.zip)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one IntelliJ ZIP, found ${#zips[@]}"
+            exit 1
+          fi
+          sha=$(sha256sum "${zips[0]}" | awk '{print $1}')
+          echo "$sha  ${zips[0]}" > build/distributions/zip.sha256
+          # Exported at env level so the publish step's Gradle invocation
+          # receives it (value comes from env, never string interpolation).
+          echo "KTAV_EXPECTED_ZIP_SHA256=$sha" >> "$GITHUB_ENV"
+          echo "Candidate ZIP digest: $sha"
+      - name: Consumer smoke of the final plugin ZIP (bundled LSP, real IDE)
+        # Runs the PACKAGED plugin from the final ZIP inside a downloaded
+        # real IDE: empty server.path setting, no ktav-lsp on PATH, so only
+        # the binary bundled in the ZIP can serve; proof is a successful
+        # LSP diagnostic round trip in the IDE log. This is the IntelliJ
+        # equivalent of the VSIX smoke above, and gates the requested
+        # publish below.
+        #
+        # No IDE is downloaded here: the Gradle build above already resolved
+        # `intellijIdeaCommunity("2024.3")` (the value in
+        # intellij/build.gradle.kts) and extracted it as a runnable IDE into
+        # the Gradle user home cache
+        # (caches/*/transforms/*/transformed/ideaIC-2024.3). The script
+        # locates exactly that installation (fail-closed on absence or
+        # ambiguity) via KTAV_SMOKE_IDE_VERSION; KTAV_SMOKE_IDE_DIR remains
+        # an explicit override.
+        timeout-minutes: 15
+        env:
+          INTELLIJ_PUBLISH_TOKEN: ''
+          KTAV_SMOKE_IDE_VERSION: '2024.3'
+        run: |
+          set -euo pipefail
+          zip=$(ls build/distributions/*.zip)
+          sha256sum --check build/distributions/zip.sha256
+          python3 -I ../scripts/check_intellij_zip_smoke.py "$zip"
+          # The smoked archive must be byte-identical afterwards: this is
+          # the exact artifact the digest gate will hold publishPlugin to.
+          sha256sum --check build/distributions/zip.sha256
       - name: Publish to JetBrains Marketplace
         # Publishes only on a manual dispatch with publish=true; tag pushes
-        # build only. The FIRST version must be uploaded manually via
-        # https://plugins.jetbrains.com/plugin/add and pass moderation before
-        # token publishing works. Skipped when the token is unset, and
-        # continue-on-error so a rejected/blocked publishPlugin doesn't fail
-        # the run — the universal plugin zip ships as a GH Release artifact
-        # for that manual first upload.
+        # and dry runs never publish. Skipped explicitly when the token is
+        # unset (the universal plugin zip ships as a GH Release artifact
+        # for the manual first upload via
+        # https://plugins.jetbrains.com/plugin/add). No continue-on-error:
+        # a requested publish that fails (moderation rejection etc.) fails
+        # the job and must be re-run deliberately.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.INTELLIJ_PUBLISH_TOKEN != '' }}
-        continue-on-error: true
+        # KTAV_EXPECTED_ZIP_SHA256 (exported above) is read by Gradle;
+        # publishPlugin depends on the fail-closed verifyPublishZipDigest
+        # task, which runs after checkIntellijDistribution's repackaging and
+        # BEFORE the upload action — a mismatch fails before any network I/O.
+        # This is the ONLY Gradle invocation after the digest capture and
+        # consumer smoke; no other Gradle task may rewrite the ZIP in between.
         run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle publishPlugin
-      - name: Recheck license and distribution gates before upload
-        run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle licenseArtifactInventory checkLicense
       # The universal plugin zip (loads on all JetBrains IDEs / all OSes,
       # bundling every platform LSP binary) always ships.
       - uses: actions/upload-artifact@v5
@@ -346,7 +600,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.verify-versions.outputs.source_ref }}
 
       - uses: actions/download-artifact@v5
         with:
@@ -376,9 +630,17 @@ jobs:
 
       - name: Extract release notes from CHANGELOG.md
         id: notes
+        env:
+          RELEASE_TAG: ${{ needs.verify-versions.outputs.release_tag }}
         shell: bash
         run: |
-          ref="${{ inputs.tag || github.ref_name }}"
+          set -euo pipefail
+          lsp_ver=$(awk -F'"' '/^version *= *"/ { print $2; exit }' lsp/Cargo.toml)
+          if [ -z "$RELEASE_TAG" ]; then
+            ref="$lsp_ver"
+          else
+            ref="$RELEASE_TAG"
+          fi
           case "$ref" in
             v[0-9]*) ver="${ref#v}" ;;
             *) ver=$(awk -F'"' '/^version *= *"/ { print $2; exit }' lsp/Cargo.toml) ;;
@@ -407,12 +669,52 @@ jobs:
       - name: Dry run summary
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
         run: echo "Dry run OK - no GitHub Release created, nothing published."
+      - name: Reconfirm verified release tag still points at source_ref
+        # Fail-closed re-confirmation immediately before creating the
+        # Release: the verified tag must still exist on origin and its
+        # PEELED commit must equal the commit validated by verify-versions.
+        # Guards against the tag being moved/deleted (or a same-named ref
+        # swapped in) between validation and release. Tag and SHA reach the
+        # shell only via env vars — never interpolated into the script.
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          RELEASE_TAG: ${{ needs.verify-versions.outputs.release_tag }}
+          SOURCE_SHA: ${{ needs.verify-versions.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 1. Exact qualified ref must still exist (ls-remote with a literal
+          #    pattern only — the tag was already validated as glob-free).
+          if out=$(git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG"); then
+            :
+          else
+            rc=$?
+            if [ "$rc" -eq 2 ]; then
+              echo "::error::release tag '$RELEASE_TAG' no longer exists on origin as refs/tags/$RELEASE_TAG"
+            else
+              echo "::error::git ls-remote failed with exit code $rc while rechecking refs/tags/$RELEASE_TAG — treating as unavailable, not 'tag absent'"
+            fi
+            exit 1
+          fi
+          # 2. Peeled commit must equal the verified source_ref. Fetch only
+          #    the qualified tag ref so annotated vs lightweight tags are
+          #    both resolved to their commit via `^{commit}`; --no-tags keeps
+          #    other tags from masking the check.
+          git fetch --force --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          tag_commit=$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")
+          if [ "$tag_commit" != "$SOURCE_SHA" ]; then
+            echo "::error::refs/tags/$RELEASE_TAG now peels to $tag_commit, but the verified source_ref is $SOURCE_SHA — refusing to create the Release"
+            exit 1
+          fi
+          echo "Confirmed refs/tags/$RELEASE_TAG -> $tag_commit (= verified source_ref)"
       - uses: softprops/action-gh-release@v3
         # Tag pushes attach artifacts; a dispatch does so only with publish=true.
         if: ${{ github.event_name == 'push' || inputs.publish }}
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: ${{ inputs.tag || github.ref_name }}
+          # The release tag resolved and validated by verify-versions —
+          # empty for a branch dry run, which never reaches this step.
+          tag_name: ${{ needs.verify-versions.outputs.release_tag }}
+          name: ${{ needs.verify-versions.outputs.release_tag }}
           body: ${{ steps.notes.outputs.body }}
           files: artifacts/*
           fail_on_unmatched_files: false

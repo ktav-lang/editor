@@ -28,6 +28,9 @@ jobs:
             compiler: aarch64-w64-mingw32-clang.exe
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          persist-credentials: false
       - name: Preserve reviewed notice tools before release-source checkout
         shell: python
         run: |

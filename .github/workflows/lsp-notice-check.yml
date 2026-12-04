@@ -24,6 +24,9 @@ jobs:
         target: [x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          persist-credentials: false
       - name: Preserve source-backed notice tools and build hook
         shell: python
         run: |
@@ -54,6 +57,12 @@ jobs:
           source_ref = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           if source_ref != os.environ['SOURCE_REF']:
               raise SystemExit('unexpected LSP release source')
+          # Provenance must record the SHA of the tooling checkout itself
+          # (HEAD here), not the event SHA: staging tools were taken from a
+          # dedicated checkout pinned to SOURCE_REF, not from GITHUB_SHA.
+          tooling_ref = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if tooling_ref != os.environ['SOURCE_REF']:
+              raise SystemExit('unexpected LSP release tooling ref')
           stage = Path(os.environ['RUNNER_TEMP']) / 'lsp-notice-tools'
           for name in stage.rglob('*'):
               if not name.is_file():
@@ -65,7 +74,7 @@ jobs:
               shutil.copy2(name, target)
           subprocess.run(['git', 'diff', '--exit-code', '--', 'lsp/Cargo.toml', 'lsp/Cargo.lock', 'lsp/src/lib.rs', 'lsp/tests', 'root-docs'], check=True)
           overlay = json.loads(subprocess.check_output([sys.executable, '-I', 'scripts/apply_lsp_notice_overlay.py', 'lsp/src/main.rs']))
-          record = {'source_ref': source_ref, 'tooling_ref': os.environ['GITHUB_SHA'], **overlay, 'coverage': 'Notice-only source overlay; runtime and distribution requirements are verified by their dedicated gates.'}
+          record = {'source_ref': source_ref, 'tooling_ref': tooling_ref, **overlay, 'coverage': 'Notice-only source overlay; runtime and distribution requirements are verified by their dedicated gates.'}
           with (Path(os.environ['RUNNER_TEMP']) / 'lsp-source-provenance.json').open('x', encoding='utf-8') as output:
               json.dump(record, output, sort_keys=True, indent=2)
       - name: Verify pinned compiler notice originals

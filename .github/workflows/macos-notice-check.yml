@@ -24,6 +24,9 @@ jobs:
         target: [x86_64-apple-darwin, aarch64-apple-darwin]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          persist-credentials: false
       - name: Preserve reviewed notice tooling
         shell: python
         run: |
