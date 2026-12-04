@@ -509,6 +509,21 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
     return completed
 
 
+# These counters describe log markers, not inferred IDE state.
+_EARLY_MARKERS = {
+    'plugin_list_with_ktav': ('loaded custom plugins', 'ktav'),
+    'ktav_plugin_error': ('plugin', 'ktav', 'error'),
+    'ktav_incompatibility': ('incompatible', 'ktav'),
+    'license_dialog_reference': ('license', 'dialog'),
+    'first_run_dialog_reference': ('first', 'dialog'),
+    'project_trust_reference': ('trust', 'project'),
+    'ktav_startup_activity': ('[ktav startup] project opened:',),
+    'ktav_project_service': ('[ktav lsp] ktavlspprojectservice created',),
+    'ktav_discovery_entered': ('[ktav discovery] starting binary resolution',),
+    'fixture_name_reference': (FIXTURE_SOURCE.name.lower(),),
+}
+
+
 def _log_inventory(log_path, expected_bundled, fixture_uri):
     """Summarize the final log snapshot as integer counters (no payloads).
 
@@ -516,11 +531,28 @@ def _log_inventory(log_path, expected_bundled, fixture_uri):
     returns log lines, paths, URIs, or exception details. On a read
     failure returns ``log_readable: False`` with all counters at zero,
     so the timeout report still occurs without leaking anything.
+
+    Absence and unreadability are distinguished explicitly:
+
+      * ``log_status`` is one fixed enumerated string — ``'missing'``,
+        ``'unreadable'``, or ``'readable'`` — never an exception or path;
+      * ``log_status == 'missing'`` requires a ``FileNotFoundError`` from
+        ``stat()``: only that proves the log does not exist;
+      * any OTHER ``OSError`` from ``stat()`` (e.g. a permission error on
+        a parent directory) cannot prove either existence or absence, so
+        ``log_stat_failed`` is set and ``log_status`` is ``'unreadable'``
+        — reported as unreadable rather than silently misreported as
+        missing (``Path.is_file()`` returns ``False`` for such errors on
+        all supported Python versions, which is exactly why ``is_file()``
+        is not used as the existence probe here);
+      * an ``OSError`` from ``read_text()`` on an existing file yields
+        ``log_file_present: True`` with ``log_status: 'unreadable'``.
     """
     inventory = {
         'log_file_present': False,
         'log_stat_failed': False,
         'log_readable': False,
+        'log_status': 'missing',
         'log_lines': 0,
         'discovery_marker_count': 0,
         'resolved_command_marker_count': 0,
@@ -532,20 +564,32 @@ def _log_inventory(log_path, expected_bundled, fixture_uri):
         'path_fallback_count': 0,
         'client_id_count': 0,
     }
+    inventory.update(dict.fromkeys(_EARLY_MARKERS, 0))
     try:
-        inventory['log_file_present'] = log_path.is_file()
+        log_path.stat()
+    except FileNotFoundError:
+        # The ONLY outcome that proves absence.
+        return inventory
     except OSError:
+        # Cannot prove absence (e.g. permission error on a parent dir):
+        # report unreadable, never silently as missing.
         inventory['log_stat_failed'] = True
+        inventory['log_status'] = 'unreadable'
         return inventory
-    if not inventory['log_file_present']:
-        return inventory
+    inventory['log_file_present'] = True
     try:
         lines = log_path.read_text(encoding='utf-8', errors='replace').splitlines()
     except OSError:
+        inventory['log_status'] = 'unreadable'
         return inventory
+    inventory['log_status'] = 'readable'
     inventory['log_readable'] = True
     inventory['log_lines'] = len(lines)
     for line in lines:
+        lower = line.lower()
+        for key, tokens in _EARLY_MARKERS.items():
+            if all(token in lower for token in tokens):
+                inventory[key] += 1
         if FALLBACK_MARKER in line:
             inventory['path_fallback_count'] += 1
         if DISCOVERY_PREFIX in line:
@@ -582,6 +626,8 @@ def _report_timeout(log_path, expected_bundled, fixture_uri=None):
     for key in (
         'log_file_present',
         'log_readable',
+        'log_status',
+        *_EARLY_MARKERS,
         'log_lines',
         'discovery_marker_count',
         'resolved_command_marker_count',
