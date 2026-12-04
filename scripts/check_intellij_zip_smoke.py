@@ -626,6 +626,20 @@ def _log_inventory(log_path, expected_bundled, fixture_uri):
             diag, _ = parse_diagnostics_line(line, fixture_uri)
             if diag is not None:
                 inventory['matching_fixture_diagnostics_count'] += 1
+    # Only qualified Java symbols. Never emit exception messages, stack
+    # source locations, fixture text, or arbitrary tokens from the log.
+    symbol = r'(?:java|javax|jdk|sun|com\.intellij|org\.jetbrains|lang\.ktav)(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+'
+    causes = set()
+    frames = []
+    for line in lines:
+        match = re.search(r'(?<![\w.$])(' + symbol + r'(?:Exception|Error))(?=[:\s]|$)', line)
+        if match and len(match[1]) <= 160 and len(causes) < 8:
+            causes.add(match[1])
+        frame = re.match(r'^\s*at\s+(?:[\w.]+/)?(' + symbol + r')\(', line)
+        if frame and len(frame[1]) <= 160 and len(frames) < 8 and frame[1] not in frames:
+            frames.append(frame[1])
+    inventory['exception_types'] = sorted(causes)
+    inventory['stack_symbols'] = frames
     return inventory
 
 
@@ -657,6 +671,8 @@ def _report_timeout(log_path, expected_bundled, fixture_uri=None):
         'client_id_count',
     ):
         print(f'    {key}: {inventory[key]}')
+    for key in ('exception_types', 'stack_symbols'):
+        print(f"    {key}: {', '.join(inventory.get(key, [])) or 'none'}")
     raise SystemExit(
         'intellij zip smoke: timed out waiting for bundled-LSP diagnostic '
         'round trip (see evidence inventory above)'
@@ -668,18 +684,21 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
     # polled below and the -Didea.log.path the IDE writes to can never
     # disagree. main() owns the root's lifecycle; nothing is removed here.
     temp = log_path.parent.parent
-    vmoptions = temp / 'smoke.vmoptions'
-    vmoptions.write_text('\n'.join([
-        f'-Didea.config.path={temp / "config"}',
-        f'-Didea.system.path={temp / "system"}',
-        f'-Didea.log.path={log_path.parent}',
-        f'-Didea.plugins.path={plugins_dir}',
-        '-Didea.exclude.plugins=com.intellij.modules.cidr.lang',
-    ]) + '\n')
-    # Factory settings: NO server.path override, clean config, no ambient
-    # ktav-lsp on PATH — only the binary bundled in the plugin ZIP can serve.
+    # Override IDE directories through launcher properties, not a replacement
+    # VM options file: the installed product owns its runtime defaults.
+    properties = temp / 'smoke.properties'
+    properties.write_text('
+'.join([
+        f'idea.config.path={temp / "config"}',
+        f'idea.system.path={temp / "system"}',
+        f'idea.log.path={log_path.parent}',
+        f'idea.plugins.path={plugins_dir}',
+        'idea.exclude.plugins=com.intellij.modules.cidr.lang',
+    ]) + '
+', encoding='utf-8')
     environment = dict(os.environ)
-    environment['IDEA_VM_OPTIONS'] = str(vmoptions)
+    environment.pop('IDEA_VM_OPTIONS', None)
+    environment['IDEA_PROPERTIES'] = str(properties)
     environment['PATH'] = os.pathsep.join(
         entry for entry in environment.get('PATH', '').split(os.pathsep)
         if not (Path(entry) / 'ktav-lsp').exists()
