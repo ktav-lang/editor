@@ -509,6 +509,97 @@ def find_session_triple(lines, expected_bundled, fixture_uri):
     return completed
 
 
+def _log_inventory(log_path, expected_bundled, fixture_uri):
+    """Summarize the final log snapshot as integer counters (no payloads).
+
+    Reads the whole log and counts fixed marker hits. Never prints or
+    returns log lines, paths, URIs, or exception details. On a read
+    failure returns ``log_readable: False`` with all counters at zero,
+    so the timeout report still occurs without leaking anything.
+    """
+    inventory = {
+        'log_file_present': False,
+        'log_stat_failed': False,
+        'log_readable': False,
+        'log_lines': 0,
+        'discovery_marker_count': 0,
+        'resolved_command_marker_count': 0,
+        'starting_process_marker_count': 0,
+        'process_started_marker_count': 0,
+        'initialize_marker_count': 0,
+        'diagnostics_received_marker_count': 0,
+        'matching_fixture_diagnostics_count': 0,
+        'path_fallback_count': 0,
+        'client_id_count': 0,
+    }
+    try:
+        inventory['log_file_present'] = log_path.is_file()
+    except OSError:
+        inventory['log_stat_failed'] = True
+        return inventory
+    if not inventory['log_file_present']:
+        return inventory
+    try:
+        lines = log_path.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return inventory
+    inventory['log_readable'] = True
+    inventory['log_lines'] = len(lines)
+    for line in lines:
+        if FALLBACK_MARKER in line:
+            inventory['path_fallback_count'] += 1
+        if DISCOVERY_PREFIX in line:
+            inventory['discovery_marker_count'] += 1
+        if RESOLVED_PREFIX in line:
+            inventory['resolved_command_marker_count'] += 1
+        if START_PREFIX in line:
+            inventory['starting_process_marker_count'] += 1
+        if PROCESS_STARTED_RE.search(line):
+            inventory['process_started_marker_count'] += 1
+        if INIT_MARKER in line:
+            inventory['initialize_marker_count'] += 1
+        inventory['client_id_count'] += len(CLIENT_ID_RE.findall(line))
+        if '[Ktav LSP Client] publishDiagnostics received:' in line:
+            inventory['diagnostics_received_marker_count'] += 1
+        if DIAG_LINE_RE.search(line):
+            diag, _ = parse_diagnostics_line(line, fixture_uri)
+            if diag is not None:
+                inventory['matching_fixture_diagnostics_count'] += 1
+    return inventory
+
+
+def _report_timeout(log_path, expected_bundled, fixture_uri=None):
+    """Fail with a structured, evidence-only inventory.
+
+    Intentionally reports evidence only (never a root cause). Prints only
+    fixed sentences, fixed keys, and integer values derived from the whole
+    log — no raw log lines, paths, URIs, payloads, or exception text.
+    Runs BEFORE main()'s temp cleanup.
+    """
+    inventory = _log_inventory(log_path, expected_bundled, fixture_uri)
+    print('intellij zip smoke: timed out waiting for bundled-LSP diagnostic round trip')
+    print('  evidence inventory (fixed names and integer counts from the final log snapshot):')
+    for key in (
+        'log_file_present',
+        'log_readable',
+        'log_lines',
+        'discovery_marker_count',
+        'resolved_command_marker_count',
+        'starting_process_marker_count',
+        'process_started_marker_count',
+        'initialize_marker_count',
+        'diagnostics_received_marker_count',
+        'matching_fixture_diagnostics_count',
+        'path_fallback_count',
+        'client_id_count',
+    ):
+        print(f'    {key}: {inventory[key]}')
+    raise SystemExit(
+        'intellij zip smoke: timed out waiting for bundled-LSP diagnostic '
+        'round trip (see evidence inventory above)'
+    )
+
+
 def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bundled, fixture_uri):
     # ONE temp root shared with main(): derived from log_path, so the file
     # polled below and the -Didea.log.path the IDE writes to can never
@@ -553,8 +644,11 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 die(f'IDE exited early with code {process.returncode}')
-            if log_path.is_file():
+            try:
                 text = log_path.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                text = None
+            if text is not None:
                 lines = text.splitlines()
                 # One ordered pass over the log correlates the six records
                 # by session id (see find_session_triple). None here simply
@@ -565,7 +659,7 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
                 if triple is not None:
                     return triple
             time.sleep(2)
-        die('timed out waiting for bundled-LSP diagnostic round trip')
+        _report_timeout(log_path, expected_bundled, fixture_uri)
     finally:
         # Terminate the whole process group regardless of the leader's state:
         # xvfb-run may have already exited while IDEA descendants (same group,
