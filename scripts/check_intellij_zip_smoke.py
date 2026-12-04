@@ -687,15 +687,13 @@ def launch_and_verify(ide_dir, plugins_dir, project_dir, log_path, expected_bund
     # Override IDE directories through launcher properties, not a replacement
     # VM options file: the installed product owns its runtime defaults.
     properties = temp / 'smoke.properties'
-    properties.write_text('
-'.join([
+    properties.write_text('\n'.join([
         f'idea.config.path={temp / "config"}',
         f'idea.system.path={temp / "system"}',
         f'idea.log.path={log_path.parent}',
         f'idea.plugins.path={plugins_dir}',
         'idea.exclude.plugins=com.intellij.modules.cidr.lang',
-    ]) + '
-', encoding='utf-8')
+    ]) + '\n', encoding='utf-8')
     environment = dict(os.environ)
     environment.pop('IDEA_VM_OPTIONS', None)
     environment['IDEA_PROPERTIES'] = str(properties)
