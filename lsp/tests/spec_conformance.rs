@@ -2,7 +2,7 @@
 //! `<repo>/spec/versions/0.9/tests/` (a git submodule of `ktav-lang/spec`)
 //! and exercise the `ktav` reference crate (`ktav::parse` /
 //! `ktav::parse_strict`) plus the LSP's `parse_for_diagnostics` wrapper
-//! against every fixture. Pinned to spec 0.9.0 / the `ktav` git revision c1d569f60b7f64fe94b5f022082a52c0bcac194e.
+//! against every fixture. Pinned to spec 0.9.0 / the `ktav` git revision 22e83cdc5cea1d387b3a812ad296f9bd63030d3c.
 //!
 //! Per-category contract:
 //!

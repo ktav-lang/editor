@@ -102,7 +102,7 @@ jobs:
               raise SystemExit('unexpected GNU LLVM source')
           lock = Path('lsp/Cargo.lock').read_bytes()
           core = [item for item in tomllib.loads(lock.decode())['package'] if item['name'] == 'ktav']
-          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'git+https://github.com/ktav-lang/rust?rev=c1d569f60b7f64fe94b5f022082a52c0bcac194e#c1d569f60b7f64fe94b5f022082a52c0bcac194e' or core[0].get('checksum') is not None:
+          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'git+https://github.com/ktav-lang/rust?rev=22e83cdc5cea1d387b3a812ad296f9bd63030d3c#22e83cdc5cea1d387b3a812ad296f9bd63030d3c' or core[0].get('checksum') is not None:
               raise SystemExit('unexpected GNU LLVM core source')
           root = Path(os.environ['RUNNER_TEMP'])
           evidence = root / 'gnullvm-evidence'

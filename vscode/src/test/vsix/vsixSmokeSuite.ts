@@ -255,6 +255,8 @@ export async function run(): Promise<void> {
     assert.strictEqual(received[0].source, "ktav");
     assert.strictEqual(received[0].severity, vscode.DiagnosticSeverity.Error);
     assert.match(received[0].message, /\bBadEscapeSequence\b/);
+    assert.ok(received[0].range.isEqual(new vscode.Range(0, 12, 0, 14)));
+    assert.strictEqual(document.getText(received[0].range), "\\t");
     assert.strictEqual(
       fs.existsSync(markerPath),
       false,

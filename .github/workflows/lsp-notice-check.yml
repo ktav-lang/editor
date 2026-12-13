@@ -126,7 +126,7 @@ jobs:
           from pathlib import Path
           lock = tomllib.loads(Path('lsp/Cargo.lock').read_text())
           core = [item for item in lock['package'] if item['name'] == 'ktav']
-          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'git+https://github.com/ktav-lang/rust?rev=c1d569f60b7f64fe94b5f022082a52c0bcac194e#c1d569f60b7f64fe94b5f022082a52c0bcac194e' or core[0].get('checksum') is not None:
+          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'git+https://github.com/ktav-lang/rust?rev=22e83cdc5cea1d387b3a812ad296f9bd63030d3c#22e83cdc5cea1d387b3a812ad296f9bd63030d3c' or core[0].get('checksum') is not None:
               raise SystemExit('unexpected LSP core provenance')
           evidence = Path(os.environ['RUNNER_TEMP']) / 'lsp-notices'
           subprocess.run([sys.executable, '../scripts/prepare_lsp_notices.py', str(evidence)], cwd='lsp', check=True)

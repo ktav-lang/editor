@@ -313,9 +313,13 @@ def parse_diagnostics_line(line, fixture_uri):
         return None, client_id
     # The static publisher (lsp/src/diagnostics.rs) puts kind.to_string()
     # into the message; the JSON `code` field may be absent, so match on the
-    # message name only.
+    # message name and the exact range in the fixture.
     for diagnostic in diagnostics:
-        if isinstance(diagnostic, dict) and DIAGNOSTIC_EVIDENCE in str(diagnostic.get('message', '')):
+        # In this ASCII fixture only the two bytes of the invalid escape are wrong.
+        if (isinstance(diagnostic, dict)
+                and DIAGNOSTIC_EVIDENCE in str(diagnostic.get('message', ''))
+                and diagnostic.get('range') == {'start': {'line': 0, 'character': 12},
+                                                'end': {'line': 0, 'character': 14}}):
             return diagnostic, client_id
     return None, client_id
 
