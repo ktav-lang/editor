@@ -36,7 +36,7 @@ the Ktav format itself — for the latter see
 
 - Source-bound, unpublished release candidate: `ktav-lsp` 0.9.0 exists
   only in this repository. The server pins the `ktav` core to the git
-  revision `c1d569f60b7f64fe94b5f022082a52c0bcac194e` of
+  revision `22e83cdc5cea1d387b3a812ad296f9bd63030d3c` of
   `ktav-lang/rust`; the spec submodule will pin spec `6390786b`
   (0.9, tests tree `3946b170`); the vendored TextMate grammar matches
   upstream `914b2453` (syntax unchanged, metadata 0.9.0).

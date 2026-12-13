@@ -19,7 +19,7 @@ CRLF и одиночного CR. Заглавные префиксы систе�
 
 Source-bound, неопубликованный release candidate. Версия 0.9.0; ядро `ktav`
 переходит от crates.io-пина `=0.8.1` к git-ревизии
-`c1d569f60b7f64fe94b5f022082a52c0bcac194e` ktav-lang/rust, а конформанс-corpus —
+`22e83cdc5cea1d387b3a812ad296f9bd63030d3c` ktav-lang/rust, а конформанс-corpus —
 на `spec/versions/0.9/tests` (228 valid, 162 invalid, 5 unrepresentable,
 4 parseable-unrepresentable, 13 strict-lossy). В crates.io ничего не публикуется.
 

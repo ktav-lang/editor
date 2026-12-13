@@ -32,7 +32,7 @@ cargo install ktav-lsp
 не требуется.
 
 ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate: ядро `ktav`
-закреплено за git-ревизией ktav-lang/rust (c1d569f60b7f64fe94b5f022082a52c0bcac194e).
+закреплено за git-ревизией ktav-lang/rust (22e83cdc5cea1d387b3a812ad296f9bd63030d3c).
 Воспроизвести locked-граф зависимостей можно сборкой из исходников этого репозитория:
 
 ```bash

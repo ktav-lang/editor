@@ -37,7 +37,7 @@ VS Code, плагин IntelliJ, LSP-сервер, общая TextMate-грамм
 
 - Source-bound, неопубликованный release candidate: `ktav-lsp` 0.9.0
   существует только в этом репозитории. Сервер закрепляет ядро `ktav` за
-  git-ревизией `c1d569f60b7f64fe94b5f022082a52c0bcac194e` ktav-lang/rust;
+  git-ревизией `22e83cdc5cea1d387b3a812ad296f9bd63030d3c` ktav-lang/rust;
   подмодуль spec будет закреплён за `6390786b` (0.9, дерево тестов
   `3946b170`); vendored TextMate-грамматика соответствует upstream
   `914b2453` (синтаксис не менялся, метаданные 0.9.0).

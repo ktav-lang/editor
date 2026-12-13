@@ -33,7 +33,7 @@ required.
 
 ktav-lsp 0.9.0 is a source-bound, unpublished release candidate: the `ktav`
 core is pinned to the git revision
-`c1d569f60b7f64fe94b5f022082a52c0bcac194e` of `ktav-lang/rust`. Reproduce
+`22e83cdc5cea1d387b3a812ad296f9bd63030d3c` of `ktav-lang/rust`. Reproduce
 the locked dependency graph by building from this repository:
 
 ```bash
