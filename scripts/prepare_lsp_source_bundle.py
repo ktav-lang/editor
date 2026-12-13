@@ -64,7 +64,7 @@ def build(evidence, destination, target):
     config.parent.mkdir(exist_ok=True)
     config.write_text(
         '[patch.crates-io]\n'
-        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "22e83cdc5cea1d387b3a812ad296f9bd63030d3c" }\n',
+        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb" }\n',
         encoding='utf-8',
     )
     completed = subprocess.run(['cargo', 'vendor', '--locked', '--versioned-dirs', '--manifest-path', 'Cargo.toml', 'vendor'], check=True, cwd=project, stdout=subprocess.PIPE)
@@ -80,7 +80,7 @@ def build(evidence, destination, target):
     # vendor tree.
     KTAV_PATCH = (
         '[patch.crates-io]\n'
-        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "22e83cdc5cea1d387b3a812ad296f9bd63030d3c" }\n'
+        'ktav = { git = "https://github.com/ktav-lang/rust", rev = "54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb" }\n'
     )
     # cargo vendor prints explanatory prose before the generated TOML config;
     # only the portion starting at the exact `[source.crates-io]` section header

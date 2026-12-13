@@ -21,7 +21,7 @@ TARGETS = {
 MAX_SOURCE = 128 * 1024 * 1024
 MAX_PAYLOAD = 256 * 1024 * 1024
 CORE_VERSION = '0.9.0'
-CORE_SOURCE = 'git+https://github.com/ktav-lang/rust?rev=22e83cdc5cea1d387b3a812ad296f9bd63030d3c#22e83cdc5cea1d387b3a812ad296f9bd63030d3c'
+CORE_SOURCE = 'git+https://github.com/ktav-lang/rust?rev=54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb#54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb'
 
 
 def name(value):

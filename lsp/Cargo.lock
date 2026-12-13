@@ -566,7 +566,7 @@ dependencies = [
 [[package]]
 name = "ktav"
 version = "0.9.0"
-source = "git+https://github.com/ktav-lang/rust?rev=22e83cdc5cea1d387b3a812ad296f9bd63030d3c#22e83cdc5cea1d387b3a812ad296f9bd63030d3c"
+source = "git+https://github.com/ktav-lang/rust?rev=54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb#54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb"
 dependencies = [
  "bumpalo",
  "compact_str",
