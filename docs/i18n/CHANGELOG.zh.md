@@ -35,7 +35,7 @@ MINOR 递进视为破坏性变更。
 
 - Source-bound、未发布的 release candidate：`ktav-lsp` 0.9.0 只存在于本仓库。
   服务器将核心 `ktav` 固定到 ktav-lang/rust 的 git 修订
-  `22e83cdc5cea1d387b3a812ad296f9bd63030d3c`；spec 子模块将固定到 `6390786b`
+  `54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb`；spec 子模块将固定到 `6390786b`
   （0.9，测试树 `3946b170`）；随仓库的 TextMate 语法与上游 `914b2453` 一致
   （语法未变，元数据 0.9.0）。
 - 一致性语料切换到 spec 0.9 测试树：228 valid、162 invalid（新增

@@ -18,7 +18,7 @@ lone CR. Uppercase base prefixes remain Strings. No 0.9 API is included.
 
 Source-bound, unpublished release candidate. Version 0.9.0; the `ktav`
 core moves from the crates.io pin `=0.8.1` to the git revision
-`22e83cdc5cea1d387b3a812ad296f9bd63030d3c` of `ktav-lang/rust`, and the
+`54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb` of `ktav-lang/rust`, and the
 spec conformance corpus moves to `spec/versions/0.9/tests` (228 valid,
 162 invalid, 5 unrepresentable, 4 parseable-unrepresentable,
 13 strict-lossy fixtures). Nothing is published to crates.io.
