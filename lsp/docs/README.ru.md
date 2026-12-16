@@ -31,9 +31,8 @@ cargo install ktav-lsp
 Это положит бинарь `ktav-lsp` в `~/.cargo/bin/`. Конфигурационный файл
 не требуется.
 
-ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate: ядро `ktav`
-закреплено за git-ревизией ktav-lang/rust (54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb).
-Воспроизвести locked-граф зависимостей можно сборкой из исходников этого репозитория:
+Кандидат `ktav-lsp` 0.9.0 ещё не опубликован. Он использует `ktav` 0.9.* из crates.io.
+Для сборки с закреплённым ядром 0.9.0 выполните из каталога `lsp`:
 
 ```bash
 cargo install --path . --locked

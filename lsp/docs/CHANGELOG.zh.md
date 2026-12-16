@@ -16,11 +16,9 @@
 
 ## [0.9.0] — 未发布（release candidate）
 
-Source-bound、未发布的 release candidate。版本 0.9.0；核心 `ktav` 从 crates.io
-固定 `=0.8.1` 切换到 ktav-lang/rust 的 git 修订
-`54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb`，一致性语料切换到
-`spec/versions/0.9/tests`（228 valid、162 invalid、5 unrepresentable、
-4 parseable-unrepresentable、13 strict-lossy）。不向 crates.io 发布任何内容。
+LSP 使用 crates.io 上的 `ktav` 0.9.*，锁定版本为 0.9.0。
+一致性测试使用 `spec/versions/0.9/tests`（240 valid、165 invalid、5 unrepresentable、
+4 parseable-unrepresentable、13 strict-lossy）。
 
 ## [0.8.0] — 2026-09-30
 

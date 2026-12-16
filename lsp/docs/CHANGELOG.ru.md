@@ -17,11 +17,9 @@ CRLF и одиночного CR. Заглавные префиксы систе�
 
 ## [0.9.0] — Не опубликован (release candidate)
 
-Source-bound, неопубликованный release candidate. Версия 0.9.0; ядро `ktav`
-переходит от crates.io-пина `=0.8.1` к git-ревизии
-`54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb` ktav-lang/rust, а конформанс-corpus —
-на `spec/versions/0.9/tests` (228 valid, 162 invalid, 5 unrepresentable,
-4 parseable-unrepresentable, 13 strict-lossy). В crates.io ничего не публикуется.
+LSP использует `ktav` 0.9.* из crates.io с закреплённой версией 0.9.0.
+Корпус `spec/versions/0.9/tests` содержит 240 valid, 165 invalid, 5 unrepresentable,
+4 parseable-unrepresentable и 13 strict-lossy.
 
 ## [0.8.0] — 2026-09-30
 
