@@ -288,38 +288,30 @@ jobs:
       - run: cargo test --locked --release
       - name: Check ktav core availability on crates.io
         id: core_check
-        # Requested publish path only. Strict probe semantics:
-        #   • HTTP 404 → ktav not on crates.io yet: skip with an explicit
-        #     message (the run stays green; re-run after core is published).
-        #   • HTTP 200 → proceed with publish.
-        #   • curl transport failure (DNS, TLS, timeout) → the command
-        #     fails and the step fails: network problems must never be
-        #     misread as "core absent".
-        #   • any other HTTP status (429 rate limit, 5xx, redirects to
-        #     error pages) → fail visibly instead of skipping.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' }}
+        env:
+          CARGO_REGISTRY_TOKEN: ''
         run: |
-          # No -f and no `|| true`: any HTTP response returns its status
-          # code, while transport errors propagate as a non-zero exit and
-          # fail this step under `set -e`.
-          code=$(curl -sS -o /dev/null -w '%{http_code}' https://crates.io/api/v1/crates/ktav/0.9.0)
-          if [ "$code" = "200" ]; then
-            echo "ktav 0.9.0 available on crates.io — proceeding with publish"
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          elif [ "$code" = "404" ]; then
-            echo "::notice::Skipping ktav-lsp crates.io publish: dependency ktav 0.9.0 is not yet on crates.io (HTTP 404). Re-run this dispatch after the core is published."
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::crates.io availability probe for ktav 0.9.0 returned unexpected HTTP $code — not treating this as 'core absent'."
-            exit 1
-          fi
+          set -euo pipefail
+          curl -fsS --max-time 30 --retry 2 https://index.crates.io/kt/av/ktav -o "$RUNNER_TEMP/ktav.index"
+          python3 -I - "$RUNNER_TEMP/ktav.index" <<'PY'
+          import json, sys, tomllib
+          from pathlib import Path
+
+          packages = tomllib.loads(Path('Cargo.lock').read_text(encoding='utf-8'))['package']
+          core, = [p for p in packages if p['name'] == 'ktav']
+          if core['source'] != 'registry+https://github.com/rust-lang/crates.io-index':
+              raise SystemExit('Unexpected ktav registry')
+          with open(sys.argv[1], encoding='utf-8') as index:
+              rows = [r for r in map(json.loads, index) if r['vers'] == core['version']]
+          if not rows:
+              raise SystemExit('Locked ktav version missing from crates.io index')
+          row, = rows
+          if row['name'] != 'ktav' or row['yanked'] is not False or row['cksum'] != core['checksum']:
+              raise SystemExit('Locked ktav is yanked or does not match the crates.io index')
+          PY
+          echo "available=true" >> "$GITHUB_OUTPUT"
       - name: cargo publish
-        # Publishes ONLY on a manual dispatch with publish=true AND the
-        # registry core confirmed available (HTTP 200 above); anything
-        # other than 200/404 already failed the probe step, so this never
-        # runs on an unknown state. No continue-on-error: a genuine publish
-        # failure fails this job. fmt/clippy/test above still gate the
-        # build, so a broken crate blocks the run earlier.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' && steps.core_check.outputs.available == 'true' }}
         run: cargo publish --locked
 
@@ -535,6 +527,15 @@ jobs:
           # receives it (value comes from env, never string interpolation).
           echo "KTAV_EXPECTED_ZIP_SHA256=$sha" >> "$GITHUB_ENV"
           echo "Candidate ZIP digest: $sha"
+      - name: Ensure the X11 diagnostic utility is available
+        env:
+          INTELLIJ_PUBLISH_TOKEN: ''
+        run: |
+          if ! command -v xwininfo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends x11-utils
+          fi
+          command -v xwininfo
       - name: Consumer smoke of the final plugin ZIP (bundled LSP, real IDE)
         # Runs the PACKAGED plugin from the final ZIP inside a downloaded
         # real IDE: empty server.path setting, no ktav-lsp on PATH, so only
