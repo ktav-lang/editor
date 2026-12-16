@@ -267,9 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: crates-io
     env:
-      # Job-level so the publish step's `if:` can detect whether the token
-      # is configured (secrets are only visible to `if:` via the env context).
-      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      CARGO_TOKEN_CONFIGURED: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
     defaults:
       run:
         working-directory: lsp
@@ -288,9 +286,7 @@ jobs:
       - run: cargo test --locked --release
       - name: Check ktav core availability on crates.io
         id: core_check
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' }}
-        env:
-          CARGO_REGISTRY_TOKEN: ''
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_TOKEN_CONFIGURED == 'true' }}
         run: |
           set -euo pipefail
           curl -fsS --max-time 30 --retry 2 https://index.crates.io/kt/av/ktav -o "$RUNNER_TEMP/ktav.index"
@@ -312,7 +308,9 @@ jobs:
           PY
           echo "available=true" >> "$GITHUB_OUTPUT"
       - name: cargo publish
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' && steps.core_check.outputs.available == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_TOKEN_CONFIGURED == 'true' && steps.core_check.outputs.available == 'true' }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: cargo publish --locked
 
   # ------------------------------------------------------------------
