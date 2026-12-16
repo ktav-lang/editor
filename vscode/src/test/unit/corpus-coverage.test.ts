@@ -44,7 +44,7 @@ const CORPUS_ROOT = path.join(
   "tests",
 );
 const MANIFEST_PATH = path.join(CORPUS_ROOT, "manifest.json");
-const EXPECTED_VALID_FIXTURE_COUNT = 228;
+const EXPECTED_VALID_FIXTURE_COUNT = 240;
 const VALID_ROOT = path.join(CORPUS_ROOT, "valid");
 const INVALID_ROOT = path.join(CORPUS_ROOT, "invalid");
 

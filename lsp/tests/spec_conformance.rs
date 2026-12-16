@@ -2,7 +2,7 @@
 //! `<repo>/spec/versions/0.9/tests/` (a git submodule of `ktav-lang/spec`)
 //! and exercise the `ktav` reference crate (`ktav::parse` /
 //! `ktav::parse_strict`) plus the LSP's `parse_for_diagnostics` wrapper
-//! against every fixture. Pinned to spec 0.9.0 / the `ktav` git revision 54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb.
+//! against every fixture.
 //!
 //! Per-category contract:
 //!
@@ -56,8 +56,8 @@ const SUPPORTED_MANIFEST_SCHEMA: u64 = 1;
 /// fewer cases than the corpus defines (or more, from a category that
 /// grew without anyone noticing).
 const EXPECTED_CATEGORIES: [(&str, u64); 5] = [
-    ("valid", 228),
-    ("invalid", 162),
+    ("valid", 240),
+    ("invalid", 165),
     ("unrepresentable", 5),
     ("parseable-unrepresentable", 4),
     ("strict-lossy", 13),

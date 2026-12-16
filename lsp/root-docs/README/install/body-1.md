@@ -13,10 +13,8 @@ cargo install ktav-lsp
 This drops a `ktav-lsp` binary into `~/.cargo/bin/`. No configuration file
 required.
 
-ktav-lsp 0.9.0 is a source-bound, unpublished release candidate: the `ktav`
-core is pinned to the git revision
-`54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb` of `ktav-lang/rust`. Reproduce
-the locked dependency graph by building from this repository:
+The unpublished `ktav-lsp` 0.9.0 candidate uses `ktav` 0.9.* from crates.io.
+Build from the `lsp` directory to use the locked core version 0.9.0:
 
 ```bash
 cargo install --path . --locked
@@ -37,9 +35,8 @@ cargo install ktav-lsp
 Это положит бинарь `ktav-lsp` в `~/.cargo/bin/`. Конфигурационный файл
 не требуется.
 
-ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate: ядро `ktav`
-закреплено за git-ревизией ktav-lang/rust (54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb).
-Воспроизвести locked-граф зависимостей можно сборкой из исходников этого репозитория:
+Кандидат `ktav-lsp` 0.9.0 ещё не опубликован. Он использует `ktav` 0.9.* из crates.io.
+Для сборки с закреплённым ядром 0.9.0 выполните из каталога `lsp`:
 
 ```bash
 cargo install --path . --locked
@@ -58,9 +55,8 @@ cargo install ktav-lsp
 
 这会将 `ktav-lsp` 二进制安装到 `~/.cargo/bin/`。无需配置文件。
 
-ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate：核心 `ktav` 固定在
-ktav-lang/rust 的 git 修订 54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb 上。
-从本仓库源码构建即可复现 locked 依赖图：
+尚未发布的 `ktav-lsp` 0.9.0 候选版使用 crates.io 上的 `ktav` 0.9.*。
+在 `lsp` 目录中运行以下命令，使用锁定的核心版本 0.9.0：
 
 ```bash
 cargo install --path . --locked

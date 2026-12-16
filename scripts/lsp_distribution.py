@@ -21,7 +21,8 @@ TARGETS = {
 MAX_SOURCE = 128 * 1024 * 1024
 MAX_PAYLOAD = 256 * 1024 * 1024
 CORE_VERSION = '0.9.0'
-CORE_SOURCE = 'git+https://github.com/ktav-lang/rust?rev=54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb#54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb'
+CORE_SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
+CORE_SHA256 = '5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257'
 
 
 def name(value):
@@ -83,7 +84,7 @@ def cargo_plain(bundle):
 def core_identity(bundle, lock):
     core = [item for item in tomllib.loads(lock.decode('utf-8'))['package'] if item['name'] == 'ktav']
     own = [item for item in bundle['packages'] if item['name'] == 'ktav-lsp']
-    if len(core) != 1 or core[0].get('version') != CORE_VERSION or core[0].get('source') != CORE_SOURCE or core[0].get('checksum') is not None or len(own) != 1 or own[0].get('version') != CORE_VERSION or hashlib.sha256(lock).hexdigest() != bundle['cargo_lock_sha256']:
+    if len(core) != 1 or core[0].get('version') != CORE_VERSION or core[0].get('source') != CORE_SOURCE or core[0].get('checksum') != CORE_SHA256 or len(own) != 1 or own[0].get('version') != CORE_VERSION or hashlib.sha256(lock).hexdigest() != bundle['cargo_lock_sha256']:
         raise ValueError('distribution source/core/lock identity changed')
 
 

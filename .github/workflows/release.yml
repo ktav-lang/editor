@@ -321,13 +321,7 @@ jobs:
         # failure fails this job. fmt/clippy/test above still gate the
         # build, so a broken crate blocks the run earlier.
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.CARGO_REGISTRY_TOKEN != '' && steps.core_check.outputs.available == 'true' }}
-        run: |
-          # Temporarily drop the repository-root pre-publication git patch
-          # (workspace-only change, never committed) so this publish resolves
-          # ktav from crates.io. The lock file is updated git → registry here;
-          # --locked would reject that switch.
-          mv ../.cargo/config.toml ../.cargo/config.toml.prepublish
-          cargo publish
+        run: cargo publish --locked
 
   # ------------------------------------------------------------------
   # lsp — cross-compile binaries for 6 platforms; uploaded as artifacts

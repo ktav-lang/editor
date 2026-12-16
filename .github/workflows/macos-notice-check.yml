@@ -59,7 +59,7 @@ jobs:
               raise SystemExit('unexpected macOS LSP source')
           lock_bytes = Path('lsp/Cargo.lock').read_bytes()
           core = [item for item in tomllib.loads(lock_bytes.decode('utf-8'))['package'] if item['name'] == 'ktav']
-          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'git+https://github.com/ktav-lang/rust?rev=54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb#54bc6d5ab6fd0e6b34d31cc4e0241111d38ee3bb' or core[0].get('checksum') is not None:
+          if len(core) != 1 or core[0].get('version') != '0.9.0' or core[0].get('source') != 'registry+https://github.com/rust-lang/crates.io-index' or core[0].get('checksum') != '5ed1219a040fa93ca1071085fd6660c94912fa911de7125ae01e2a1ca8f51257':
               raise SystemExit('unexpected macOS core identity')
           stage = Path(os.environ['RUNNER_TEMP']) / 'macos-notice-tools'
           for source in stage.rglob('*'):
