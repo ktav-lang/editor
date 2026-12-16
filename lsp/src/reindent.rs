@@ -76,13 +76,12 @@ fn repair_inline(src: &str) -> Option<String> {
         }
         let gap = if right.starts_with([',', ']', '}']) {
             ""
-        } else if let Some(prefix) = left.strip_suffix(',') {
+        } else {
+            let prefix = left.strip_suffix(',')?;
             if prefix.ends_with('\\') {
                 return None;
             }
             " "
-        } else {
-            return None;
         };
         let start = candidate.len() - rest.len() + left.len();
         let end = candidate.len() - right.len();
