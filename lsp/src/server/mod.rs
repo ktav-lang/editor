@@ -475,27 +475,7 @@ impl LanguageServer for Backend {
         &self,
         params: DocumentFormattingParams,
     ) -> RpcResult<Option<Vec<TextEdit>>> {
-        // Format = line-based canonical re-indent. We DO NOT round-trip
-        // through `parse → render(value)` because that would discard
-        // user-controlled formatting that the parser doesn't store in
-        // the `Value` tree:
-        //   * blank lines (visual section separators)
-        //   * `#` comments
-        //   * choice of multi-line form (`( ... )` vs `(( ... ))`)
-        //
-        // Instead [`crate::reindent::reindent`] walks the source line by
-        // line, tracks nesting depth from structural tokens, and emits
-        // each line at canonical depth. Inside `( ... )` / `(( ... ))`
-        // blocks lines are copied verbatim.
-        //
-        // Format runs the text-level reindent unconditionally — it
-        // operates on lines (no parse needed) and one of its jobs is
-        // exactly to auto-fix forms that the parser rejects, e.g.
-        // `name: (value)` → `name:: (value)`. After that, the result
-        // is canonical Ktav and parses cleanly. If the document has
-        // unrelated syntax errors (unclosed compound, bad typed
-        // literal, etc.) reindent still produces a sensible re-indent
-        // and the underlying error stays in diagnostics.
+        // Сохраняем исходные комментарии и проверяем склейку строк парсером.
         let Some(text) = self
             .docs
             .get(&params.text_document.uri)
