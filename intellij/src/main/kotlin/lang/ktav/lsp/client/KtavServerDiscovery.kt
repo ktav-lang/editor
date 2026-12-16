@@ -22,27 +22,32 @@ object KtavServerDiscovery {
     private const val PLUGIN_ID = "lang.ktav"
     private const val BINARY_BASENAME = "ktav-lsp"
 
-    fun resolve(): List<String> {
-        log.info("[Ktav Discovery] Starting binary resolution")
-        return resolveWith { KtavSettings.getInstance().state.serverPath }
+    fun resolve(correlationId: String? = null): List<String> {
+        log.info("[Ktav Discovery] Starting binary resolution${correlationId?.let { " (client=$it)" } ?: ""}")
+        return resolveWith(correlationId) { KtavSettings.getInstance().state.serverPath }
     }
 
-    internal fun resolveWith(serverPathSupplier: () -> String): List<String> {
+    internal fun resolveWith(correlationId: String? = null, serverPathSupplier: () -> String): List<String> {
+        // Per-session correlation suffix so CI smoke can tie discovery,
+        // initialize and publishDiagnostics logs to one client session.
+        val clientSuffix = correlationId?.let { " (client=$it)" } ?: ""
         val configured = serverPathSupplier()
-        log.info("[Ktav Discovery] Configured path from settings: '$configured'")
+        log.info("[Ktav Discovery] Configured path from settings: '$configured'$clientSuffix")
 
-        configuredPath(configured)?.let {
-            log.info("[Ktav Discovery] Using configured path: $it")
-            return listOf(it.toString())
+        val serverCommand = configuredPath(configured)?.let { path ->
+            log.info("[Ktav Discovery] Using configured path: $path$clientSuffix")
+            path.toString()
+        } ?: bundledPath(correlationId)?.let { path ->
+            log.info("[Ktav Discovery] Using bundled path: $path$clientSuffix")
+            path.toString()
+        } ?: run {
+            log.warn("[Ktav Discovery] No bundled binary found, falling back to PATH lookup: '$BINARY_BASENAME'$clientSuffix")
+            BINARY_BASENAME
         }
-
-        bundledPath()?.let {
-            log.info("[Ktav Discovery] Using bundled path: $it")
-            return listOf(it.toString())
-        }
-
-        log.warn("[Ktav Discovery] No bundled binary found, falling back to PATH lookup: '$BINARY_BASENAME'")
-        return listOf(BINARY_BASENAME)
+        // Single, unified final record so CI smoke can correlate the exact
+        // selected server command with the client session for every source.
+        log.info("[Ktav Discovery] Resolved server command: $serverCommand$clientSuffix")
+        return listOf(serverCommand)
     }
 
     private fun configuredPath(raw: String): Path? {
@@ -64,8 +69,9 @@ object KtavServerDiscovery {
         }
     }
 
-    private fun bundledPath(): Path? {
-        log.info("[Ktav Discovery] Looking for plugin: $PLUGIN_ID")
+    private fun bundledPath(correlationId: String?): Path? {
+        val clientSuffix = correlationId?.let { " (client=$it)" } ?: ""
+        log.info("[Ktav Discovery] Looking for plugin: $PLUGIN_ID$clientSuffix")
 
         // Resolve our own plugin descriptor from the class loader that loaded
         // this class — avoids the now-internal PluginManagerCore.getPlugin(id).
@@ -73,30 +79,30 @@ object KtavServerDiscovery {
             ?.pluginDescriptor
 
         if (descriptor == null) {
-            log.warn("[Ktav Discovery] Plugin descriptor not available from class loader")
+            log.warn("[Ktav Discovery] Plugin descriptor not available from class loader$clientSuffix")
             return null
         }
 
         val root: Path? = descriptor.pluginPath
         if (root == null) {
-            log.warn("[Ktav Discovery] Plugin has no pluginPath")
+            log.warn("[Ktav Discovery] Plugin has no pluginPath$clientSuffix")
             return null
         }
-        log.info("[Ktav Discovery] Plugin root: $root")
+        log.info("[Ktav Discovery] Plugin root: $root$clientSuffix")
 
         val osName = SystemInfo.OS_NAME
         val osArch = SystemInfo.OS_ARCH
-        log.info("[Ktav Discovery] OS_NAME='$osName', OS_ARCH='$osArch'")
+        log.info("[Ktav Discovery] OS_NAME='$osName', OS_ARCH='$osArch'$clientSuffix")
 
         val triple = platformTriple(osName, osArch)
         if (triple == null) {
-            log.warn("[Ktav Discovery] Unsupported platform: $osName/$osArch")
+            log.warn("[Ktav Discovery] Unsupported platform: $osName/$osArch$clientSuffix")
             return null
         }
-        log.info("[Ktav Discovery] Platform triple: $triple")
+        log.info("[Ktav Discovery] Platform triple: $triple$clientSuffix")
 
         val name = BINARY_BASENAME + exeSuffix()
-        log.info("[Ktav Discovery] Binary name: $name")
+        log.info("[Ktav Discovery] Binary name: $name$clientSuffix")
 
         val candidates = listOf(
             root.resolve("bin").resolve(triple).resolve(name),
@@ -105,11 +111,11 @@ object KtavServerDiscovery {
 
         for (c in candidates) {
             val exists = Files.isRegularFile(c)
-            log.info("[Ktav Discovery] Candidate: $c → exists=$exists")
+            log.info("[Ktav Discovery] Candidate: $c → exists=$exists$clientSuffix")
             if (exists) return c
         }
 
-        log.warn("[Ktav Discovery] No bundled binary at any candidate path")
+        log.warn("[Ktav Discovery] No bundled binary at any candidate path$clientSuffix")
         return null
     }
 

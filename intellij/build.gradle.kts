@@ -7,6 +7,7 @@
 // IntelliJ Platform IDE artifacts as ordinary dependencies, instead of
 // downloading a sandbox SDK lazily at task-graph time.
 
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -214,6 +215,37 @@ tasks.named("prepareSandbox") {
     }
 }
 
+// ----------------------------------------------------------------------
+// Publish digest gate (shared by the repackaging guards below).
+//
+// CI (release.yml, intellij-publish) exports KTAV_EXPECTED_ZIP_SHA256 —
+// the SHA-256 of the exact ZIP bytes that were distribution-checked and
+// consumer-smoked — before invoking `gradlew publishPlugin`. Its presence
+// switches the build into PUBLISH GATE MODE:
+//
+//   * `_repackageWithBinaries` and `buildPlugin` are disabled via
+//     `onlyIf` (only in this mode). A skipped Gradle task runs NO actions
+//     (not even `doFirst`) and writes NO outputs, so the distribution ZIP
+//     is provably never rewritten between the smoke and the upload —
+//     including through the HIDDEN dependency chain wired up by
+//     ci/license-init.gradle (publishPlugin → checkLicense →
+//     checkReviewedToolingLicenses → checkIntellijDistribution →
+//     _repackageWithBinaries → buildPlugin): those tasks are still in the
+//     task graph and still run their checks, but their file-rewriting
+//     actions are skipped while the gate is active. PR / license / CI
+//     builds never set the variable and keep the original behavior.
+//   * `verifyPublishZipDigest` runs AFTER every dependency (all license,
+//     distribution and repackaging-path tasks) has finished and BEFORE the
+//     `publishPlugin` upload action, comparing the frozen bytes to the
+//     expected digest. Fail-closed: no digest, no publish.
+// ----------------------------------------------------------------------
+val expectedZipSha256 = providers.environmentVariable("KTAV_EXPECTED_ZIP_SHA256")
+    .orElse(providers.gradleProperty("ktavExpectedZipSha256"))
+    .orElse("")
+    .map { it.trim() }
+// True only when a non-empty expected digest is exported (publish invocation).
+val publishGateActive = expectedZipSha256.map { it.isNotEmpty() }
+
 // Post-process the built plugin ZIP to include LSP binaries using Gradle's Zip task.
 // gradle-intellij-platform's buildPlugin task doesn't include custom files, so we
 // extract, add binaries, and re-zip the distribution.
@@ -265,6 +297,10 @@ tasks.register("_extractAndAddBinaries") {
 tasks.register<Zip>("_repackageWithBinaries") {
     dependsOn("_extractAndAddBinaries")
 
+    // Publish gate mode: never touch the smoked archive (see block above).
+    // `onlyIf` skips every action including the ZIP-deleting `doFirst`.
+    onlyIf { !publishGateActive.get() }
+
     from(tempDistDir.get().dir("ktav-intellij")) {
         into("ktav-intellij")
     }
@@ -312,13 +348,93 @@ val checkIntellijDistribution = tasks.register("checkIntellijDistribution") {
 // Gradle knows the repackage task must run first (otherwise: "uses this
 // output without declaring dependency" validation error).
 tasks.named("buildPlugin") {
+    // Publish gate mode: `buildPlugin` writes the exact ZIP path that was
+    // smoked, and after `_repackageWithBinaries` overwrote it Gradle would
+    // consider this task out-of-date and REBUILD the archive (dropping the
+    // bundled LSP binaries). Disabling its action freezes the file.
+    onlyIf { !publishGateActive.get() }
+
     finalizedBy("_repackageWithBinaries")
 }
 tasks.named("verifyPlugin") {
     dependsOn(checkIntellijDistribution)
 }
+
+// ----------------------------------------------------------------------
+// Fail-closed publish digest gate.
+//
+// The consumer smoke in CI runs against the final ZIP
+// (build/distributions/ktav-intellij-<version>.zip) AFTER
+// `_repackageWithBinaries` has written it. `publishPlugin`, however,
+// depends on `checkIntellijDistribution`, whose `_repackageWithBinaries`
+// dependency can REWRITE that same file. To guarantee the Marketplace
+// upload can never receive bytes different from the smoked ZIP, CI
+// exports the SHA-256 of the exact smoked archive as
+// KTAV_EXPECTED_ZIP_SHA256 (or -PktavExpectedZipSha256=...), and
+// `publishPlugin` depends on this task:
+//
+//   buildPlugin / _repackageWithBinaries
+//        │   (write actions DISABLED via onlyIf while the gate is active —
+//   checkIntellijDistribution  the smoked ZIP cannot be rewritten)
+//        ▲
+//   verifyPublishZipDigest     (compare frozen bytes to expected digest —
+//        ▲                      FAILS before any network I/O)
+//   publishPlugin              (Marketplace upload of the gated file)
+//
+// Gradle executes task dependencies strictly before the consuming task's
+// action, so the comparison provably runs after all license/distribution
+// checks (including the license-init.gradle chain) and before the upload
+// action of `publishPlugin` — against a ZIP that no task in this
+// invocation may rewrite. The expected digest is declared as a task input
+// so a changed digest always forces re-verification.
+// ----------------------------------------------------------------------
+
+val verifyPublishZipDigest = tasks.register("verifyPublishZipDigest") {
+    group = "verification"
+    description = "Fail-closed gate: the distribution ZIP must byte-match the SHA-256 captured from the smoked archive before publishPlugin runs."
+
+    val zipFile = layout.buildDirectory.file("distributions/ktav-intellij-${project.version}.zip")
+    inputs.file(zipFile)
+    inputs.property("expectedZipSha256", expectedZipSha256)
+
+    dependsOn(checkIntellijDistribution)
+
+    doLast {
+        val file = zipFile.get().asFile
+        check(file.isFile) { "IntelliJ distribution ZIP not found at $file — nothing to publish-gate" }
+        val expected = expectedZipSha256.get().trim()
+        require(expected.isNotEmpty()) {
+            "KTAV_EXPECTED_ZIP_SHA256 (or -PktavExpectedZipSha256) is not set. " +
+                "publishPlugin refuses to run ungated: capture the SHA-256 of the " +
+                "consumer-smoked ZIP and export it before publishing."
+        }
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buf)
+                if (read < 0) break
+                md.update(buf, 0, read)
+            }
+        }
+        val actual = md.digest().joinToString("") { "%02x".format(it) }
+        if (!actual.equals(expected, ignoreCase = true)) {
+            throw GradleException(
+                "IntelliJ distribution ZIP at $file does NOT match the smoked " +
+                    "archive: expected SHA-256 $expected, actual $actual. " +
+                    "Refusing to publish; rebuild and re-smoke instead."
+            )
+        }
+        println(">>> verifyPublishZipDigest: ZIP matches smoked archive ($actual)")
+    }
+}
+
+// publishPlugin consumes the same ZIP path the gate validated; the gate is
+// a hard dependency so a mismatch aborts the invocation before the
+// Marketplace upload action executes. No continue-on-error, no bypass.
 tasks.named("publishPlugin") {
     dependsOn(checkIntellijDistribution)
+    dependsOn(verifyPublishZipDigest)
 }
 
 tasks {

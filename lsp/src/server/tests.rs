@@ -99,6 +99,23 @@ fn convert_semantic_tokens_to_utf16_multibyte_multiline() {
 }
 
 #[test]
+fn invalid_escape_highlights_only_the_escape_and_clears_after_edit() {
+    for (text, line, byte, utf16) in [
+        (r"cfg: {a: foo\tbar}", 0, 12, 12),
+        ("anchor: ok\r\ncfg: {a: я😀\\tbar}", 1, 15, 12),
+    ] {
+        let mut diags = parse_for_diagnostics(text);
+        assert_eq!(diags.len(), 1);
+        assert!(diags[0].message.contains("BadEscapeSequence"));
+        let range = |col| Range::new(Position::new(line, col), Position::new(line, col + 2));
+        assert_eq!(diags[0].range, range(byte));
+        convert_diagnostics_to_utf16(&mut diags, text);
+        assert_eq!(diags[0].range, range(utf16));
+        assert!(parse_for_diagnostics(&text.replace(r"\t", r"\u0009")).is_empty());
+    }
+}
+
+#[test]
 fn diagnostic_range_utf16_cyrillic_key() {
     // Duplicate-key error on a line whose key is Cyrillic. Without
     // UTF-16 conversion the column would be in bytes (each cyrillic

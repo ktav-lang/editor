@@ -14,19 +14,28 @@ permissions:
 jobs:
   contract:
     runs-on: ubuntu-latest
+    env:
+      SOURCE_REF: ${{ inputs.source_ref }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Require immutable source selection
+      - name: Validate immutable source ref string
         shell: python
-        env:
-          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           import os
           import re
           if not re.fullmatch('[0-9a-f]{40}', os.environ['SOURCE_REF']):
               raise SystemExit('licensed LSP producer requires immutable source SHA')
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REF }}
+          persist-credentials: false
+      - name: Require immutable source selection
+        shell: python
+        run: |
+          import os
+          import subprocess
+          head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if head != os.environ['SOURCE_REF']:
+              raise SystemExit('checkout HEAD does not match immutable source SHA')
       - name: Verify required legal/source roles and plugin remapping
         run: python3 -I -m unittest discover -s ci -p 'test_lsp_distribution*.py' -v
       - name: Verify existing IntelliJ archive guards
@@ -55,10 +64,28 @@ jobs:
     name: Preserve complete plugin binary payloads
     needs: [gnu, windows, macos]
     runs-on: ubuntu-latest
+    env:
+      SOURCE_REF: ${{ inputs.source_ref }}
     steps:
+      - name: Validate immutable source ref string
+        shell: python
+        run: |
+          import os
+          import re
+          if not re.fullmatch('[0-9a-f]{40}', os.environ['SOURCE_REF']):
+              raise SystemExit('licensed LSP producer requires immutable source SHA')
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.SOURCE_REF }}
           persist-credentials: false
+      - name: Require immutable source selection
+        shell: python
+        run: |
+          import os
+          import subprocess
+          head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if head != os.environ['SOURCE_REF']:
+              raise SystemExit('checkout HEAD does not match immutable source SHA')
       - uses: actions/download-artifact@v4
         with:
           pattern: lsp-distribution-*

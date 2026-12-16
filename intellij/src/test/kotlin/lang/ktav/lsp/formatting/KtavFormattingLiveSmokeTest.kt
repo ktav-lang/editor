@@ -9,6 +9,8 @@ import lang.ktav.KtavFileType
 import lang.ktav.lsp.KtavFormattingService
 import lang.ktav.lsp.LocalPlatformTestCase
 import lang.ktav.lsp.UriUtil
+import lang.ktav.lsp.diagnostics.DiagnosticsHolder
+import lang.ktav.lsp.diagnostics.LspRange
 import lang.ktav.lsp.lifecycle.ChangeTracker
 import lang.ktav.lsp.lifecycle.getLspService
 import lang.ktav.lsp.settings.KtavSettings
@@ -51,7 +53,30 @@ class KtavFormattingLiveSmokeTest : LocalPlatformTestCase() {
             tracker.attachIfNeeded(file, document, client)
             format("items: [\n    true\n]\n")
             assertEquals("items: [\n    true\n]\n", document.text)
-            assertNotNull(tracker.snapshot(UriUtil.fromVirtualFile(file), document, client, document.text))
+            val uri = UriUtil.fromVirtualFile(file)
+            assertNotNull(tracker.snapshot(uri, document, client, document.text))
+            val holder = DiagnosticsHolder.getInstance(project)
+            fun awaitPublication() {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+                while (holder.getPublication(uri) == null) {
+                    UIUtil.dispatchAllInvocationEvents()
+                    check(System.nanoTime() < deadline) { "No diagnostics for current document version" }
+                    Thread.sleep(10)
+                }
+            }
+            WriteCommandAction.runWriteCommandAction(project, Runnable {
+                document.setText("cfg: {a: foo\\tbar}")
+            })
+            awaitPublication()
+            val error = holder.getDiagnostics(uri).single()
+            assertTrue(error.message.contains("BadEscapeSequence"))
+            assertEquals(LspRange(0, 12, 0, 14), error.range)
+            WriteCommandAction.runWriteCommandAction(project, Runnable {
+                document.replaceString(12, 14, "\\u0009")
+            })
+            // Invalidation alone is not evidence of a new empty publication.
+            awaitPublication()
+            assertTrue(holder.getDiagnostics(uri).isEmpty())
             println("KTAV_LIVE_SMOKE: actual platform formatting applied didOpen/didChange/reopen content")
         } finally {
             service.close()

@@ -34,18 +34,13 @@ the Ktav format itself — for the latter see
 
 ## [0.9.0] — Unreleased (release candidate)
 
-- Source-bound, unpublished release candidate: `ktav-lsp` 0.9.0 exists
-  only in this repository. The server pins the `ktav` core to the git
-  revision `c1d569f60b7f64fe94b5f022082a52c0bcac194e` of
-  `ktav-lang/rust`; the spec submodule will pin spec `6390786b`
-  (0.9, tests tree `3946b170`); the vendored TextMate grammar matches
-  upstream `914b2453` (syntax unchanged, metadata 0.9.0).
-- Conformance corpus moves to the spec 0.9 tests tree: 228 valid,
-  162 invalid (new `diagnostics09` and raw-byte UTF-8 vectors),
+- `ktav-lsp` uses `ktav` 0.9.* from crates.io, locked to 0.9.0.
+  The spec submodule pins `e946fa0a` (tests tree `a6dd5b4c`).
+- Conformance corpus moves to the spec 0.9 tests tree: 240 valid,
+  165 invalid (new `diagnostics09` and raw-byte UTF-8 vectors),
   5 unrepresentable, 4 parseable-unrepresentable, 13 strict-lossy.
-- LSP, VS Code and IntelliJ versions align on 0.9.0. No 0.9 artifact is
-  published anywhere; installation guides now document source builds
-  (`cargo install --path lsp --locked`).
+- LSP, VS Code and IntelliJ 0.9.0 are unpublished candidates.
+  Build the server with `cargo install --path lsp --locked`.
 - Historical 0.8.1 evidence (regression suites, license reviews,
   changelog snapshots) is preserved untouched.
 

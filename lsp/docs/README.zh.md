@@ -27,9 +27,8 @@ cargo install ktav-lsp
 
 这会将 `ktav-lsp` 二进制安装到 `~/.cargo/bin/`。无需配置文件。
 
-ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate：核心 `ktav` 固定在
-ktav-lang/rust 的 git 修订 c1d569f60b7f64fe94b5f022082a52c0bcac194e 上。
-从本仓库源码构建即可复现 locked 依赖图：
+尚未发布的 `ktav-lsp` 0.9.0 候选版使用 crates.io 上的 `ktav` 0.9.*。
+在 `lsp` 目录中运行以下命令，使用锁定的核心版本 0.9.0：
 
 ```bash
 cargo install --path . --locked
