@@ -101,7 +101,7 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-然后从本仓库构建并安装（ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate）：`cargo install --path lsp --locked`。
+然后安装服务器：`cargo install ktav-lsp --locked`。
 
 ### Neovim
 
@@ -120,7 +120,7 @@ require("lspconfig.configs").ktav = {
 require("lspconfig").ktav.setup({})
 ```
 
-然后从本仓库构建并安装（ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate）：`cargo install --path lsp --locked`。
+然后安装服务器：`cargo install ktav-lsp --locked`。
 
 ### 其他编辑器
 

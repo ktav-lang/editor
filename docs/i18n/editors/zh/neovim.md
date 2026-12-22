@@ -26,7 +26,7 @@ require("lspconfig").ktav.setup({})
 安装服务器:
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 打开 `.ktav` 文件后用 `:LspInfo` 验证 —— `ktav` 客户端应显示为

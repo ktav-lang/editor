@@ -31,11 +31,10 @@ can be configured in `.zed/settings.json`, for example:
 }
 ```
 
-Install the server (Rust 1.88+; ktav-lsp 0.9.0 is a source-bound, unpublished
-release candidate, so build from this repository):
+Install the server (Rust 1.88+):
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Use the language and adapter names registered by your extension.

@@ -16,8 +16,8 @@
 //! (`(` ... `)` and `((` ... `))`) lines are copied verbatim — both
 //! forms are content-preserving on the parser side.
 //!
-//! The output is byte-equal to the input when every line is already
-//! at the right indent.
+//! Empty string blocks may be compacted. Broken inline containers are
+//! joined only at separators and only if the entire document then parses.
 //!
 //! § 3.2: LF, CR and CRLF are equivalent line terminators — splitting
 //! goes through [`crate::lines`] so a CR-only or CRLF document is
@@ -37,6 +37,60 @@ const INDENT: &str = "    ";
 /// A leading BOM is excluded from parser-like line processing and
 /// re-emitted verbatim at the start of the output.
 pub fn reindent(src: &str) -> String {
+    if let Some(joined) = repair_inline(src) {
+        let formatted = indent_lines(&joined);
+        if ktav::parse(&formatted).is_ok() {
+            return formatted;
+        }
+    }
+    indent_lines(src)
+}
+
+// Ограничиваем суммарную работу повторных разборов на незавершённом вводе.
+fn repair_inline(src: &str) -> Option<String> {
+    if !src.contains([',', ']', '}']) || !src.contains(['\n', '\r']) {
+        return None;
+    }
+    let mut candidate = std::borrow::Cow::Borrowed(src);
+    let mut budget = 8 * 1024 * 1024usize;
+    for _ in 0..=64 {
+        budget = budget.checked_sub(candidate.len())?;
+        let line = match ktav::parse(&candidate) {
+            Ok(_) => return (candidate != src).then(|| candidate.into_owned()),
+            Err(ktav::Error::Structured(ktav::ErrorKind::UnterminatedInlineCompound {
+                line,
+                ..
+            })) => line.checked_sub(1)? as usize,
+            Err(_) => return None,
+        };
+        let mut rest = candidate.as_ref();
+        for _ in 0..line {
+            let pos = rest.find(['\r', '\n'])?;
+            rest = rest[pos..].strip_prefix("\r\n").unwrap_or(&rest[pos + 1..]);
+        }
+        let pos = rest.find(['\r', '\n'])?;
+        let left = rest[..pos].trim_end_matches(is_ktav_ws);
+        let right = rest[pos..].trim_start_matches(is_ktav_ws);
+        if right.is_empty() || right.starts_with("##") || right.starts_with('\u{feff}') {
+            return None;
+        }
+        let gap = if right.starts_with([',', ']', '}']) {
+            ""
+        } else {
+            let prefix = left.strip_suffix(',')?;
+            if prefix.ends_with('\\') {
+                return None;
+            }
+            " "
+        };
+        let start = candidate.len() - rest.len() + left.len();
+        let end = candidate.len() - right.len();
+        candidate.to_mut().replace_range(start..end, gap);
+    }
+    None
+}
+
+fn indent_lines(src: &str) -> String {
     let bom = &src[..crate::lines::leading_bom_len(src)];
     let mut out = String::with_capacity(src.len() + 32);
     out.push_str(bom);
@@ -58,7 +112,8 @@ pub fn reindent(src: &str) -> String {
     };
     let trailing_newline = crate::lines::ends_with_terminator(src);
 
-    for line in lines {
+    let mut lines = lines.into_iter().peekable();
+    while let Some(line) = lines.next() {
         let trimmed = line.trim_matches(is_ktav_ws);
         let classified = context.next_line(line);
 
@@ -87,6 +142,17 @@ pub fn reindent(src: &str) -> String {
             push_indent(&mut out, classified.depth);
         }
         out.push_str(&line_to_emit);
+        if context.in_multiline() {
+            let close = if trimmed.ends_with("((") { "))" } else { ")" };
+            if lines
+                .peek()
+                .is_some_and(|s| s.trim_matches(is_ktav_ws) == close)
+            {
+                context.next_line(close);
+                lines.next();
+                out.push_str(close);
+            }
+        }
         out.push('\n');
     }
 
@@ -194,6 +260,52 @@ fn push_indent(out: &mut String, depth: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repair_wrapped_inline_values_and_empty_verbatim() {
+        let src = "also_empty: ((\n))\nendpoint: {host: api.example,\nport: 443, tls: true}\nports: [80, 443,\n8080]";
+        let want = "also_empty: (())\nendpoint: {host: api.example, port: 443, tls: true}\nports: [80, 443, 8080]";
+        for eol in ["\n", "\r\n", "\r"] {
+            let actual = reindent(&src.replace('\n', eol));
+            assert_eq!(actual, want);
+            assert!(ktav::parse(&actual).is_ok());
+            assert_eq!(reindent(&actual), actual);
+        }
+    }
+
+    #[test]
+    fn nested_wraps_preserve_bom_comments_and_escaped_data() {
+        let src = "\u{feff}## 雪\nouter: {\nitems: [{a: x\\,y,\t\n\n\u{a0}b: true}\n,\t\n2\n]\n}\n";
+        let want = "\u{feff}## 雪\nouter: {\n    items: [{a: x\\,y, b: true}, 2]\n}\n";
+        assert_eq!(reindent(src), want);
+        assert_eq!(reindent(want), want);
+    }
+
+    #[test]
+    fn preserve_data_and_refuse_ambiguous_repairs() {
+        for src in [
+            "raw:: [one,\nnext: two",
+            "v: ((\n[one,\ntwo]\n))",
+            "v: ((\n  \n))",
+            "v: (\nfirst,\nsecond\n)",
+            "v: [one,\n## keep\ntwo]",
+            "v: [one\\,\ntwo]",
+            "v: [one\ntwo]",
+            "v: [one,\ntwo]\nbad: [",
+            "v: [one,\ntwo}",
+            "v: [one,\n",
+        ] {
+            assert_eq!(reindent(src), src, "{src:?}");
+        }
+    }
+
+    #[test]
+    fn empty_blocks_compact_without_changing_their_values() {
+        let src = "k: {\n    a: (\n    )\n    b: ((\n    ))\n}";
+        let actual = reindent(src);
+        assert_eq!(actual, "k: {\n    a: ()\n    b: (())\n}");
+        assert_eq!(ktav::parse(src).unwrap(), ktav::parse(&actual).unwrap());
+    }
 
     #[test]
     fn blank_lines_preserved() {

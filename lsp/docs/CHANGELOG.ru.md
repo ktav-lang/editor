@@ -15,13 +15,15 @@ Cargo-конвенцией: до 1.0 bump MINOR считается ломающ�
 CRLF и одиночного CR. Заглавные префиксы систем счисления остаются
 строками. API 0.9 не включён.
 
-## [0.9.0] — Не опубликован (release candidate)
+## [0.9.0] — 2026-12-22
 
-Source-bound, неопубликованный release candidate. Версия 0.9.0; ядро `ktav`
-переходит от crates.io-пина `=0.8.1` к git-ревизии
-`c1d569f60b7f64fe94b5f022082a52c0bcac194e` ktav-lang/rust, а конформанс-corpus —
-на `spec/versions/0.9/tests` (228 valid, 162 invalid, 5 unrepresentable,
-4 parseable-unrepresentable, 13 strict-lossy). В crates.io ничего не публикуется.
+LSP использует `ktav` 0.9.* из crates.io с закреплённой версией 0.9.0.
+Корпус `spec/versions/0.9/tests` содержит 240 valid, 165 invalid, 5 unrepresentable,
+4 parseable-unrepresentable и 13 strict-lossy.
+
+- Форматтер собирает inline-объекты и массивы, разорванные на несколько строк,
+  и сворачивает пустые многострочные строки в `()` / `(())`. Меняются только
+  пробелы и переводы строк и только если результат корректно разбирается.
 
 ## [0.8.0] — 2026-09-30
 

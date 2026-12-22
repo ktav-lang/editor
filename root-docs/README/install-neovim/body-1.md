@@ -16,8 +16,7 @@ require("lspconfig.configs").ktav = {
 require("lspconfig").ktav.setup({})
 ```
 
-Then build and install from this repository (ktav-lsp 0.9.0 is a
-source-bound, unpublished release candidate): `cargo install --path lsp --locked`.
+Then install the server: `cargo install ktav-lsp --locked`.
 
 >>>>> lang=ru
 ### Neovim
@@ -37,8 +36,7 @@ require("lspconfig.configs").ktav = {
 require("lspconfig").ktav.setup({})
 ```
 
-Затем соберите и установите из этого репозитория (ktav-lsp 0.9.0 —
-source-bound, неопубликованный release candidate): `cargo install --path lsp --locked`.
+Затем установите сервер: `cargo install ktav-lsp --locked`.
 
 >>>>> lang=zh
 ### Neovim
@@ -58,5 +56,5 @@ require("lspconfig.configs").ktav = {
 require("lspconfig").ktav.setup({})
 ```
 
-然后从本仓库构建并安装（ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate）：`cargo install --path lsp --locked`。
+然后安装服务器：`cargo install ktav-lsp --locked`。
 

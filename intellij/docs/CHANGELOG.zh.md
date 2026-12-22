@@ -18,10 +18,10 @@ MINOR 递进视为破坏性变更。
 确保它们仍为字符串。LSP 修复显式根的 EOF 诊断。
 文档同步更新英语、俄语和中文。
 
-## [0.9.0] — 未发布（release candidate）
+## [0.9.0] — 2026-12-22
 
-与 `ktav-lsp` 0.9.0（source-bound、未发布）对齐。Corpus coverage 针对 spec 0.9
-测试树。不发布到 marketplace 或任何 registry。
+与 `ktav-lsp` 0.9.0对齐。Corpus coverage 针对 spec 0.9
+测试树。通过 GitHub Release 分发。
 
 ## [0.8.0] — 2026-09-30
 

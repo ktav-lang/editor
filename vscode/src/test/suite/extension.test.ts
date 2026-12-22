@@ -69,5 +69,7 @@ suite("Ktav extension", () => {
     assert.strictEqual(diagnostics[0].source, "ktav");
     assert.strictEqual(diagnostics[0].severity, vscode.DiagnosticSeverity.Error);
     assert.match(diagnostics[0].message, /BadEscapeSequence/);
+    assert.ok(diagnostics[0].range.isEqual(new vscode.Range(0, 12, 0, 14)));
+    assert.strictEqual(doc.getText(diagnostics[0].range), "\\t");
   });
 });

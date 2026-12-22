@@ -25,15 +25,13 @@ Rust 1.88+. CI собирает все targets на объявленном ми�
 более новый Rust при повышении требований транзитивных зависимостей.
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 Это положит бинарь `ktav-lsp` в `~/.cargo/bin/`. Конфигурационный файл
 не требуется.
 
-ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate: ядро `ktav`
-закреплено за git-ревизией ktav-lang/rust (c1d569f60b7f64fe94b5f022082a52c0bcac194e).
-Воспроизвести locked-граф зависимостей можно сборкой из исходников этого репозитория:
+Для сборки из локальной копии выполните в каталоге `lsp`:
 
 ```bash
 cargo install --path . --locked

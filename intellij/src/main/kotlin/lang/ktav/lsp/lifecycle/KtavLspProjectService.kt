@@ -43,7 +43,11 @@ class KtavLspProjectService(private val project: Project) : Disposable, AutoClos
     fun ensureInitialized() = lifecycle.ensureInitialized()
 
     private fun createClient(): KtavLspClient {
-        val serverCommand = KtavServerDiscovery.resolve().firstOrNull()
+        // One correlation id per client session: generated here, logged by
+        // discovery (chosen/fallback path) and by the client (initialize
+        // response, publishDiagnostics) so logs can be tied to one session.
+        val correlationId = java.util.UUID.randomUUID().toString()
+        val serverCommand = KtavServerDiscovery.resolve(correlationId).firstOrNull()
             ?: throw IllegalStateException("ktav-lsp binary not found in any location")
         val workspaceRoot = project.basePath
             ?: throw IllegalStateException("Project has no base path")
@@ -63,7 +67,8 @@ class KtavLspProjectService(private val project: Project) : Disposable, AutoClos
                         }
                     }
                 }
-            }
+            },
+            correlationId = correlationId
         )
         return client
     }

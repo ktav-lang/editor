@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from check_embedded_notices import MARKER
-from lsp_distribution import CORE_SOURCE, CORE_VERSION, TARGETS, cpu, file_info, name, stage, verify
+from lsp_distribution import CORE_SHA256, CORE_SOURCE, core_identity, CORE_VERSION, TARGETS, cpu, file_info, name, stage, verify
 
 
 def digest(data):
@@ -27,7 +27,7 @@ class LspDistribution(unittest.TestCase):
         evidence.mkdir()
         sources = root / 'source'
         sources.mkdir()
-        lock = ('version = 4\n[[package]]\nname = "ktav"\nversion = "' + CORE_VERSION + '"\nsource = "' + CORE_SOURCE + '"\n').encode()
+        lock = ('version = 4\n[[package]]\nname = "ktav"\nversion = "' + CORE_VERSION + '"\nsource = "' + CORE_SOURCE + '"\nchecksum = "' + CORE_SHA256 + '"\n').encode()
         stdlib = b'<html>Original Rust standard-library copyright.</html>\n'
         bundle = {'schema_version': 1, 'cargo_lock_sha256': digest(lock), 'packages': [{'name': 'ktav-lsp', 'version': CORE_VERSION, 'source': None}], 'licenses': [document(b'Original package permission and copyright.\n')], 'notices': [document(b'Additional original NOTICE.\n')], 'rust_standard_library': document(stdlib)}
         source_ref = 'a' * 40
@@ -78,6 +78,14 @@ class LspDistribution(unittest.TestCase):
             binding = {'schema_version': 1, 'target': target, 'source_ref': source_ref, 'binary': {'file': 'ktav-lsp', 'sha256': digest(binary)}, 'notice': {'file': 'NOTICE.json', 'sha256': digest(notice)}, 'corresponding_source': {'file': archive, 'sha256': digest(archive_data)}}
             (evidence / 'native-source-binding.json').write_bytes(json.dumps(binding).encode())
         return evidence, executable, sources
+
+    def test_core_checksum_is_required_even_with_matching_lock_digest(self):
+        lock = f'[[package]]\nname = "ktav"\nversion = "{CORE_VERSION}"\nsource = "{CORE_SOURCE}"\n'
+        for extra in ('', 'checksum = "' + '0' * 64 + '"'):
+            raw = (lock + extra).encode()
+            bundle = {'cargo_lock_sha256': digest(raw), 'packages': [{'name': 'ktav-lsp', 'version': CORE_VERSION}]}
+            with self.assertRaisesRegex(ValueError, 'core/lock identity'):
+                core_identity(bundle, raw)
 
     def test_stage_preserves_each_old_raw_asset_name(self):
         for target, (_, asset) in TARGETS.items():

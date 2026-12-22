@@ -25,16 +25,13 @@ existing stable-toolchain checks. Unlocked installs may need newer Rust
 if transitive dependencies raise their requirements.
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 This drops a `ktav-lsp` binary into `~/.cargo/bin/`. No configuration file
 required.
 
-ktav-lsp 0.9.0 is a source-bound, unpublished release candidate: the `ktav`
-core is pinned to the git revision
-`c1d569f60b7f64fe94b5f022082a52c0bcac194e` of `ktav-lang/rust`. Reproduce
-the locked dependency graph by building from this repository:
+To build from a checkout, run in the `lsp` directory:
 
 ```bash
 cargo install --path . --locked

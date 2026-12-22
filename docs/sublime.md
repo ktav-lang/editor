@@ -8,8 +8,7 @@ package.
 ## Install
 
 1. Package Control → Install Package → **LSP**
-2. Build from this repository: `cargo install --path lsp --locked`
-   (ktav-lsp 0.9.0 is a source-bound, unpublished release candidate)
+2. Install the server: `cargo install ktav-lsp --locked`
 
 ## Configure
 
