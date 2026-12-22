@@ -525,6 +525,13 @@ jobs:
           # receives it (value comes from env, never string interpolation).
           echo "KTAV_EXPECTED_ZIP_SHA256=$sha" >> "$GITHUB_ENV"
           echo "Candidate ZIP digest: $sha"
+      # Saved before the smoke: a failed gate still blocks every publish,
+      # but the exact candidate stays available for manual testing.
+      - uses: actions/upload-artifact@v5
+        with:
+          name: intellij-zip
+          path: intellij/build/distributions/*.zip
+          if-no-files-found: error
       - name: Ensure the X11 diagnostic utility is available
         env:
           INTELLIJ_PUBLISH_TOKEN: ''
@@ -578,13 +585,6 @@ jobs:
         # This is the ONLY Gradle invocation after the digest capture and
         # consumer smoke; no other Gradle task may rewrite the ZIP in between.
         run: ./gradlew --no-daemon --no-parallel --no-configure-on-demand -I ../ci/license-init.gradle publishPlugin
-      # The universal plugin zip (loads on all JetBrains IDEs / all OSes,
-      # bundling every platform LSP binary) always ships.
-      - uses: actions/upload-artifact@v5
-        with:
-          name: intellij-zip
-          path: intellij/build/distributions/*.zip
-          if-no-files-found: error
 
   # ------------------------------------------------------------------
   # GitHub Release — only after all four publish jobs succeed.
