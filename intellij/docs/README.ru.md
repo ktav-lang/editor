@@ -99,8 +99,7 @@ Undo), закрытие/повторное открытие, закрытие п
    `lib/bin/<platform>-<arch>/ktav-lsp` — по одному на каждую
    поддерживаемую платформу.
 3. `ktav-lsp`, найденный через `PATH` вашей оболочки — установите
-   собрав из этого репозитория: `cargo install --path lsp --locked`
-   (ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate; совпадает с порядком
+   командой `cargo install ktav-lsp --locked` (совпадает с порядком
    поиска в расширении VS Code).
 
 ## Сборка локально

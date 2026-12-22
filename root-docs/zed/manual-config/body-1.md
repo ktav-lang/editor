@@ -24,11 +24,10 @@ can be configured in `.zed/settings.json`, for example:
 }
 ```
 
-Install the server (Rust 1.88+; ktav-lsp 0.9.0 is a source-bound, unpublished
-release candidate, so build from this repository):
+Install the server (Rust 1.88+):
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Use the language and adapter names registered by your extension.
@@ -63,11 +62,10 @@ language server `ktav-lsp`. Этот репозиторий такое расш�
 }
 ```
 
-Установите сервер (нужен Rust 1.88+; ktav-lsp 0.9.0 — source-bound,
-неопубликованный release candidate, собирайте из этого репозитория):
+Установите сервер (нужен Rust 1.88+):
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Используйте имена языка и адаптера, зарегистрированные расширением.
@@ -100,10 +98,10 @@ cargo install --path lsp --locked
 }
 ```
 
-安装服务器（需要 Rust 1.88+；ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate，请从本仓库构建）：
+安装服务器（需要 Rust 1.88+）：
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 请使用扩展注册的语言和适配器名称。语法高亮还需要 Ktav

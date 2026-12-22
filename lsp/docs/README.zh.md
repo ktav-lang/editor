@@ -22,13 +22,12 @@
 要求,不带 `--locked` 的安装可能需要更新的 Rust。
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 这会将 `ktav-lsp` 二进制安装到 `~/.cargo/bin/`。无需配置文件。
 
-尚未发布的 `ktav-lsp` 0.9.0 候选版使用 crates.io 上的 `ktav` 0.9.*。
-在 `lsp` 目录中运行以下命令，使用锁定的核心版本 0.9.0：
+从源码构建时，请在 `lsp` 目录中运行：
 
 ```bash
 cargo install --path . --locked

@@ -15,11 +15,10 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Install the language server (Rust 1.88+; ktav-lsp 0.9.0 is a source-bound,
-unpublished release candidate, so build from this repository):
+Install the language server (Rust 1.88+):
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Verify with `:lsp-restart` after opening a `.ktav` file. Diagnostics
@@ -49,11 +48,10 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-Установите language server (нужен Rust 1.88+; ktav-lsp 0.9.0 — source-bound,
-неопубликованный release candidate, собирайте из этого репозитория):
+Установите language server (нужен Rust 1.88+):
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Проверьте `:lsp-restart` после открытия файла `.ktav`. Диагностика
@@ -83,10 +81,10 @@ language-servers = ["ktav-lsp"]
 command = "ktav-lsp"
 ```
 
-安装 language server（需要 Rust 1.88+；ktav-lsp 0.9.0 是 source-bound 的未发布 release candidate，请从本仓库构建）：
+安装 language server（需要 Rust 1.88+）：
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 打开 `.ktav` 文件后用 `:lsp-restart` 验证。诊断信息内联显示;

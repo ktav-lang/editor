@@ -26,7 +26,7 @@ require("lspconfig").ktav.setup({})
 Install the server:
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Verify with `:LspInfo` after opening a `.ktav` file — the `ktav`

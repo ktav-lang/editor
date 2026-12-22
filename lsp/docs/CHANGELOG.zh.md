@@ -14,11 +14,14 @@
 固定从起始符到 EOF 的范围，覆盖 LF、CRLF 和单独 CR。
 大写进制前缀仍为字符串。不包含 0.9 API。
 
-## [0.9.0] — 未发布（release candidate）
+## [0.9.0] — 2026-12-22
 
 LSP 使用 crates.io 上的 `ktav` 0.9.*，锁定版本为 0.9.0。
 一致性测试使用 `spec/versions/0.9/tests`（240 valid、165 invalid、5 unrepresentable、
 4 parseable-unrepresentable、13 strict-lossy）。
+
+- 格式化器会重新合并被拆成多行的行内对象和数组，并将空多行字符串折叠为
+  `()` / `(())`。只更改空白和换行，且仅在结果可正确解析时生效。
 
 ## [0.8.0] — 2026-09-30
 

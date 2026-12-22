@@ -33,15 +33,18 @@ VS Code, плагин IntelliJ, LSP-сервер, общая TextMate-грамм
 - Инструкции установки и changelog компонентов обновлены на EN/RU/ZH.
   Source-edit и модель ошибок 0.9 не входят в 0.8.1.
 
-## [0.9.0] — Не опубликован (release candidate)
+## [0.9.0] — 2026-12-22
 
 - `ktav-lsp` использует `ktav` 0.9.* из crates.io с закреплённой версией 0.9.0.
   Подмодуль spec закреплён на `e946fa0a` (дерево тестов `a6dd5b4c`).
 - Конформанс-corpus переведён на дерево тестов spec 0.9: 240 valid,
   165 invalid (новые `diagnostics09` и raw-byte UTF-8 векторы),
   5 unrepresentable, 4 parseable-unrepresentable, 13 strict-lossy.
-- LSP, VS Code и IntelliJ 0.9.0 — неопубликованные кандидаты.
-  Сборка сервера: `cargo install --path lsp --locked`.
+- Форматтер собирает inline-объекты и массивы, разорванные на несколько строк,
+  и сворачивает пустые многострочные строки в `()` / `(())`. Меняются только
+  пробелы и переводы строк и только если результат корректно разбирается.
+- `ktav-lsp` доступен на crates.io: `cargo install ktav-lsp --locked`. Плагины
+  VS Code и JetBrains приложены к GitHub Release.
 - Исторические доказательства 0.8.1 (регрессии, лицензионные обзоры,
   снапшоты changelog) сохранены без изменений.
 

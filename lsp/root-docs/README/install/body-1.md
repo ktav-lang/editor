@@ -7,14 +7,13 @@ existing stable-toolchain checks. Unlocked installs may need newer Rust
 if transitive dependencies raise their requirements.
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 This drops a `ktav-lsp` binary into `~/.cargo/bin/`. No configuration file
 required.
 
-The unpublished `ktav-lsp` 0.9.0 candidate uses `ktav` 0.9.* from crates.io.
-Build from the `lsp` directory to use the locked core version 0.9.0:
+To build from a checkout, run in the `lsp` directory:
 
 ```bash
 cargo install --path . --locked
@@ -29,14 +28,13 @@ Rust 1.88+. CI собирает все targets на объявленном ми�
 более новый Rust при повышении требований транзитивных зависимостей.
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 Это положит бинарь `ktav-lsp` в `~/.cargo/bin/`. Конфигурационный файл
 не требуется.
 
-Кандидат `ktav-lsp` 0.9.0 ещё не опубликован. Он использует `ktav` 0.9.* из crates.io.
-Для сборки с закреплённым ядром 0.9.0 выполните из каталога `lsp`:
+Для сборки из локальной копии выполните в каталоге `lsp`:
 
 ```bash
 cargo install --path . --locked
@@ -50,13 +48,12 @@ cargo install --path . --locked
 要求,不带 `--locked` 的安装可能需要更新的 Rust。
 
 ```bash
-cargo install ktav-lsp
+cargo install ktav-lsp --locked
 ```
 
 这会将 `ktav-lsp` 二进制安装到 `~/.cargo/bin/`。无需配置文件。
 
-尚未发布的 `ktav-lsp` 0.9.0 候选版使用 crates.io 上的 `ktav` 0.9.*。
-在 `lsp` 目录中运行以下命令，使用锁定的核心版本 0.9.0：
+从源码构建时，请在 `lsp` 目录中运行：
 
 ```bash
 cargo install --path . --locked

@@ -31,15 +31,17 @@ MINOR 递进视为破坏性变更。
 - 安装指南和组件变更日志同步更新英语、俄语和中文。
   Source-edit 和 0.9 错误模型不属于 0.8.1。
 
-## [0.9.0] — 未发布（release candidate）
+## [0.9.0] — 2026-12-22
 
 - `ktav-lsp` 使用 crates.io 上的 `ktav` 0.9.*，锁定版本为 0.9.0。
   spec 子模块固定到 `e946fa0a`（测试树 `a6dd5b4c`）。
 - 一致性语料切换到 spec 0.9 测试树：240 valid、165 invalid（新增
   `diagnostics09` 与 raw-byte UTF-8 向量）、5 unrepresentable、
   4 parseable-unrepresentable、13 strict-lossy。
-- LSP、VS Code 和 IntelliJ 0.9.0 均为尚未发布的候选版。
-  构建服务器：`cargo install --path lsp --locked`。
+- 格式化器会重新合并被拆成多行的行内对象和数组，并将空多行字符串折叠为
+  `()` / `(())`。只更改空白和换行，且仅在结果可正确解析时生效。
+- `ktav-lsp` 已发布到 crates.io：`cargo install ktav-lsp --locked`。VS Code
+  和 JetBrains 插件附在 GitHub Release 中。
 - 0.8.1 的历史证据（回归测试、许可证评审、changelog 快照）保持不变。
 
 ## [0.8.0] — 2026-09-30

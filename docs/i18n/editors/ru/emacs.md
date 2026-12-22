@@ -32,7 +32,7 @@ Emacs 29).
 Установите сервер:
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Проверьте `M-x eglot` после открытия файла `.ktav` — в modeline

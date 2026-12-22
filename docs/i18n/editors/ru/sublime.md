@@ -7,8 +7,7 @@ Sublime Text 4 с пакетом [`LSP`](https://packagecontrol.io/packages/LSP)
 ## Установка
 
 1. Package Control → Install Package → **LSP**
-2. Соберите из этого репозитория: `cargo install --path lsp --locked`
-   (ktav-lsp 0.9.0 — source-bound, неопубликованный release candidate)
+2. Установите сервер: `cargo install ktav-lsp --locked`
 
 ## Настройка
 

@@ -32,7 +32,7 @@ Drop this into your `init.el` (or a file on `load-path`):
 Install the server:
 
 ```sh
-cargo install --path lsp --locked
+cargo install ktav-lsp --locked
 ```
 
 Verify with `M-x eglot` after opening a `.ktav` file — the
